@@ -1,4 +1,8 @@
 import json
+import hashlib
+import os
+from pathlib import Path
+import tempfile
 
 import httpx
 import polars as pl
@@ -7,6 +11,7 @@ import streamlit as st
 
 
 API_URL = "https://api.popflash.site/api/rest"
+DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 def flatten_value(value):
@@ -18,6 +23,49 @@ def flatten_value(value):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_matches(clan: str, match_limit: int):
+    """Fetch matches, falling back to the clan's saved JSONL snapshot."""
+    name = hashlib.sha256(clan.encode("utf-8")).hexdigest()[:16]
+    path = DATA_DIR / f"matches_{name}.jsonl"
+
+    try:
+        rows, available, errors = fetch_matches(clan, match_limit)
+        if not rows and errors:
+            raise RuntimeError("All match requests failed.")
+    except (httpx.HTTPError, ValueError, KeyError, RuntimeError) as exc:
+        try:
+            with path.open(encoding="utf-8") as f:
+                rows = [json.loads(line) for line in f if line.strip()]
+            if not rows:
+                raise ValueError("Saved file is empty.")
+            available = len({row["match_id"] for row in rows})
+        except (OSError, ValueError, KeyError) as cache_exc:
+            raise RuntimeError(
+                f"API request failed: {exc}. Could not read saved data: {cache_exc}"
+            ) from exc
+        return rows, available, [], f"API request failed: {exc}. Showing saved data from {path.name}."
+
+    notice = None
+    if rows and not errors:
+        temp_path = None
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=DATA_DIR, delete=False
+            ) as f:
+                temp_path = Path(f.name)
+                for row in rows:
+                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            os.replace(temp_path, path)
+        except OSError as exc:
+            notice = f"Loaded API data, but could not save it: {exc}"
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+
+    return rows, available, errors, notice
+
+
+def fetch_matches(clan: str, match_limit: int):
     """Fetch player statistics, with one row per player per match."""
     rows = []
     errors = []
@@ -99,7 +147,7 @@ def main():
             "Maximum matches to load",
             min_value=1,
             max_value=500,
-            value=20,
+            value=100,
             step=10,
         )
 
@@ -112,12 +160,15 @@ def main():
 
     try:
         with st.spinner("Loading matches from PopFlash..."):
-            rows, available_matches, errors = load_matches(
+            rows, available_matches, errors, notice = load_matches(
                 clan, int(match_limit)
             )
-    except (httpx.HTTPError, ValueError, KeyError) as exc:
+    except (httpx.HTTPError, ValueError, KeyError, RuntimeError) as exc:
         st.error(f"Could not load clan data: {exc}")
         return
+
+    if notice:
+        st.warning(notice)
 
     if errors:
         st.warning(
