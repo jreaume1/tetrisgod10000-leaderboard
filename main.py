@@ -26,7 +26,7 @@ def load_matches(clan: str, match_limit: int):
         timeout=30.0,
         follow_redirects=True,
         headers={
-            "User-Agent": 672
+            "User-Agent": "672"
         }
     ) as client:
         response = client.get(
