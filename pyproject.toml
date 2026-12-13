@@ -1,0 +1,26 @@
+[project]
+name = "tetrisgod10000-leaderboard"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "jwjeffr", email = "jwjeffries2000@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "dash>=4.5.2",
+    "httpx>=0.29.0",
+    "plotly[express]>=7.2.0",
+    "polars>=2.2.0",
+    "streamlit>=1.68.0",
+]
+
+[project.scripts]
+tetrisgod10000-leaderboard = "tetrisgod10000_leaderboard:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = false
