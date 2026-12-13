@@ -12,6 +12,7 @@ import streamlit as st
 
 API_URL = "https://api.popflash.site/api/rest"
 DATA_DIR = Path(__file__).resolve().parent / "data"
+MAX_NEW_MATCHES = 5
 
 
 def flatten_value(value):
@@ -23,51 +24,48 @@ def flatten_value(value):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_matches(clan: str, match_limit: int):
-    """Fetch matches, falling back to the clan's saved JSONL snapshot."""
+    """Update the local archive with a small batch of uncached matches."""
     name = hashlib.sha256(clan.encode("utf-8")).hexdigest()[:16]
     path = DATA_DIR / f"matches_{name}.jsonl"
-
-    try:
-        rows, available, errors = fetch_matches(clan, match_limit)
-        if not rows and errors:
-            raise RuntimeError("All match requests failed.")
-    except (httpx.HTTPError, ValueError, KeyError, RuntimeError) as exc:
+    rows = []
+    if path.exists():
         try:
             with path.open(encoding="utf-8") as f:
                 rows = [json.loads(line) for line in f if line.strip()]
-            if not rows:
-                raise ValueError("Saved file is empty.")
-            available = len({row["match_id"] for row in rows})
-        except (OSError, ValueError, KeyError) as cache_exc:
-            raise RuntimeError(
-                f"API request failed: {exc}. Could not read saved data: {cache_exc}"
-            ) from exc
-        return rows, available, [], f"API request failed: {exc}. Showing saved data from {path.name}."
+            cached_ids = {str(row["match_id"]) for row in rows}
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise RuntimeError(f"Could not read saved data: {exc}") from exc
+    else:
+        cached_ids = set()
 
-    notice = None
-    if rows and not errors:
+    try:
+        rows, available, errors, pending = fetch_matches(
+            clan, match_limit, rows, cached_ids
+        )
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        if not rows:
+            raise RuntimeError(f"API request failed and no saved data exists: {exc}") from exc
+        return rows, len(cached_ids), [], f"API request failed: {exc}. Showing saved data."
+
+    notice = f"{pending} more matches to fetch; click Refresh data for the next batch." if pending else None
+    if len(rows) and len({str(row["match_id"]) for row in rows}) > len(cached_ids):
         temp_path = None
         try:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=DATA_DIR, delete=False
-            ) as f:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=DATA_DIR, delete=False) as f:
                 temp_path = Path(f.name)
                 for row in rows:
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
             os.replace(temp_path, path)
         except OSError as exc:
-            notice = f"Loaded API data, but could not save it: {exc}"
+            notice = f"Could not save archive: {exc}. " + (notice or "")
         finally:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)
-
     return rows, available, errors, notice
 
 
-def fetch_matches(clan: str, match_limit: int):
-    """Fetch player statistics, with one row per player per match."""
-    rows = []
+def fetch_matches(clan: str, match_limit: int, rows: list, cached_ids: set):
     errors = []
 
     with httpx.Client(
@@ -90,7 +88,16 @@ def fetch_matches(clan: str, match_limit: int):
         entries = clan_data[0].get("clan_matches", [])
         matches = [entry["match"] for entry in entries if entry.get("match")]
 
+        missing = []
+        seen = set(cached_ids)
         for match in matches[:match_limit]:
+            match_id = match.get("id")
+            if match_id is not None and str(match_id) not in seen:
+                missing.append(match)
+                seen.add(str(match_id))
+        pending = max(0, len(missing) - MAX_NEW_MATCHES)
+
+        for match in missing[:MAX_NEW_MATCHES]:
             match_id = match.get("id")
             if match_id is None:
                 continue
@@ -101,6 +108,7 @@ def fetch_matches(clan: str, match_limit: int):
                 match_data = response.json()["match"]
                 users = match_data.get("users_matches", [])
 
+                match_rows = []
                 for entry in users:
                     # Exclude spectators.
                     if not entry.get("team"):
@@ -127,12 +135,19 @@ def fetch_matches(clan: str, match_limit: int):
                     row["match_id"] = str(match_id)
                     row["match_date"] = match_data.get("created_at")  # Check key
 
-                    rows.append(row)
+                    match_rows.append(row)
+
+                if match_rows:
+                    rows.extend(match_rows)
+                else:
+                    errors.append(f"Match {match_id}: no player data returned")
 
             except (httpx.HTTPError, KeyError, ValueError) as exc:
                 errors.append(f"Match {match_id}: {exc}")
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                    break
 
-    return rows, len(matches), errors
+    return rows, len(matches), errors, pending
 
 
 def main():
@@ -147,7 +162,7 @@ def main():
             "Maximum matches to load",
             min_value=1,
             max_value=500,
-            value=100,
+            value=20,
             step=10,
         )
 
@@ -279,7 +294,7 @@ def main():
     col1, col2, col3 = st.columns(3)
     col1.metric("Player-match rows", f"{len(pdf):,}")
     col2.metric("Matches loaded", f"{pdf['match_id'].nunique():,}")
-    col3.metric("Matches available", f"{available_matches:,}")
+    col3.metric("Matches listed or saved", f"{available_matches:,}")
 
     st.subheader("Player statistics")
 
