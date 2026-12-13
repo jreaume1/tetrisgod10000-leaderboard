@@ -22,7 +22,13 @@ def load_matches(clan: str, match_limit: int):
     rows = []
     errors = []
 
-    with httpx.Client(timeout=30.0, follow_redirects=True) as client:
+    with httpx.Client(
+        timeout=30.0,
+        follow_redirects=True,
+        headers={
+            "User-Agent": 672
+        }
+    ) as client:
         response = client.get(
             f"{API_URL}/clan/{clan}/matches",
             params={"limit": match_limit},
