@@ -22,6 +22,9 @@ bot = [
     "httpx>=0.29.0",
     "python-dotenv>=1.2.4",
 ]
+dev = [
+    "pytest>=8",
+]
 
 [project.scripts]
 tetrisgod10000-leaderboard = "tetrisgod10000_leaderboard:main"
@@ -33,3 +36,7 @@ build-backend = "uv_build"
 [tool.uv]
 package = false
 default-groups = ["dashboard", "bot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

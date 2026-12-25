@@ -1,0 +1,13 @@
+{
+  "_example": {
+    "name": "Golden Cat",
+    "title": "Your cat: Golden Cat!",
+    "photo": "golden_cat.jpg",
+    "price": 25000,
+    "uses_needed": 500,
+    "facts": [
+      "Copy this whole entry into the \"cats\" list below and change it. This example is never sold."
+    ]
+  },
+  "cats": []
+}
