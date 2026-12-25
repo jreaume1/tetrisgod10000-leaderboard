@@ -47,8 +47,8 @@ uv run --only-group bot bot.py
 ### Commands
 | Command | What it does |
 |---|---|
-| `/catfact` | A random cat with a fun fact, saved to your collection. Sometimes one of the bot's own cats, which players see as "famous cats". The first one each day adds to your daily streak. Once every 90 seconds. |
-| `/catinventory [user]` | Someone's cat collection, rarest first. Once every 30 seconds. |
+| `/catfact` | A random cat with a fun fact, saved to your collection. Sometimes one of the bot's own cats, which players see as "famous cats". The first one each day adds to your daily streak, and there are bonuses for using it 25 to 1,000 times. Once every 90 seconds. |
+| `/catinventory [user]` | Someone's cat collection, rarest first, and how to get the special cats they don't have yet. Once every 30 seconds. |
 | `/inspectcat cat` | The picture or GIF of a cat from your collection. |
 | `/cattradeup` | Swap duplicate cats for a random cat from the next tier (see below). |
 | `/cattrade user` | Trade cats with someone (see below). Once every 30 seconds. |
@@ -58,7 +58,7 @@ uv run --only-group bot bot.py
 | `/catshop` | Your points and streak, and the cats you can only get by spending points. |
 | `/catpointleaderboard [page]` | The top 10 players by how many points they have right now (spent points don't count). Shows your own rank too. |
 | `/catleaderboard [page]` | The top 10 cat collectors, ranked by most different cats (special and shop cats count here). On a tie, the rarer collection wins: most different legendaries, then epics, rares and uncommons, then whoever got there first. Shows your own rank too. Pass `page` to see the next 10, and so on. |
-| `/catalog [user] [only_missing]` | Every famous cat and breed, marked ✅ found or ❌ not yet, with counts per tier, plus the shop cats and any special cats they have (a bonus outside the famous cats count). `only_missing` lists just the ones left to find. Once every 30 seconds. |
+| `/catalog [user] [only_missing]` | Every famous cat and breed, marked ✅ found or ❌ not yet, with counts per tier, plus the shop cats and the special cats (a bonus outside the famous cats count). Limited edition special cats, like Beta Cat, only show for people who have them. `only_missing` lists just the ones left to find. Once every 30 seconds. |
 | `/givecat user cat` | Give someone a special cat (admins and the roles in `GIVE_CAT_ROLES`). |
 | `/undosale user` | Give someone back the cats from a `/sellcats` sale and take back the points (same people as `/givecat`). |
 | `/ily [user]`, `/undress [user]` | Silly commands. Members with a no-ping role are never pinged. |
@@ -108,6 +108,16 @@ presses the override button, which lets their points go below zero until they ea
 `#bot-logs`. Discord hides the command from everyone but admins until you allow other roles in Server Settings →
 Integrations → Tetrisbot10000.
 
+Using `/catfact` often enough gives a one-time bonus. Anyone who was already past one gets it with their next `/catfact`.
+
+| Uses | 25 | 50 | 100 | 250 | 500 | 750 | 1,000 |
+|---|---|---|---|---|---|---|---|
+| Points | 100 | 200 | 500 | 1,500 | 2,500 | 3,000 | 5,000 |
+
+Four special cats are given automatically the first time someone does something: Auction Cat (starting an auction),
+Seller Cat (a sale), Marketplace Cat (buying a shop cat) and Trader Cat (a finished trade, for both players). Someone who
+did it before these cats existed gets theirs the next time. Mods can also give them with `/givecat`.
+
 The first `/catfact` of the day gives 25 points for each day of your streak, up to 175 from day 7. Missing a day
 starts it over. Days change at midnight Eastern.
 
@@ -137,6 +147,7 @@ tetrisbot/
     cats.py             /catfact /catinventory /inspectcat /catalog /catleaderboard /givecat
     tradeup.py          /cattradeup
     shop.py             /sellcats /catshop /catpointleaderboard
+    gifts.py            the special cats for someone's first auction, sale, purchase or trade
     auction.py          /catauction /catauctionhouse
     trade.py            /cattrade
     undosale.py         /undosale
@@ -154,8 +165,9 @@ assets/                 custom cat pictures
 2. Add an entry to `CUSTOM_CATS` in `tetrisbot/cats/catalog.py`. Give it a `tier`. Tier odds in
    `TIER_CHANCE` match CS2 case odds (uncommon 15.98%, rare 3.2%, epic 0.64%, legendary 0.26%), shared between
    the tier's cats; give a cat `"weight": 0.5` to make it half as likely as the others in its tier. Cats with tier `"special"` are never rolled:
-   give them out with `/givecat`. Add `"hidden": True` to keep its name secret in `/catalog`
-   (it shows as "???" until someone finds it).
+   give them out with `/givecat`. Add `"how_to_get"` to a special cat only if anyone can still get it. Add `"hidden": True` to keep its name secret in `/catalog`
+   (it shows as "???" until someone finds it). If the photo needs a credit, add `"credit"` and list it in
+   `assets/CREDITS.md`.
 3. Run the tests and the check (below). The tests check the new cat automatically; they don't need updating.
 
 ### Adding a shop cat

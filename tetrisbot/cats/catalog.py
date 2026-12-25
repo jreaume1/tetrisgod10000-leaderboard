@@ -1,7 +1,8 @@
 """The custom cats, their rarity tiers and odds.
 
 To add a custom cat, add an entry to CUSTOM_CATS and put its picture in assets/.
-Cats with tier "special" are never rolled by /catfact; admins give them out with /givecat.
+Cats with tier "special" are never rolled by /catfact; admins give them out with /givecat, and some are given
+automatically the first time someone does something.
 Cats sold in /catshop go in shop_cats.json instead.
 """
 from typing import NotRequired, TypedDict
@@ -47,10 +48,15 @@ class CustomCat(TypedDict):
     tier: str
     title: str
     photo: str  # file name in assets/
+    # optional: who took the photo and its licence, shown with the picture (also listed in assets/CREDITS.md)
+    credit: NotRequired[str]
     # optional: this cat's share of its tier's TIER_CHANCE compared to the others (default 1)
     weight: NotRequired[float]
     # optional, special cats only: footer shown when /givecat gives this cat
     gift_footer: NotRequired[str]
+    # optional, special cats only: how anyone can get it. /catinventory and /catalog list it even for people without it;
+    # leave it out for limited edition cats, which only show for people who have them
+    how_to_get: NotRequired[str]
     # optional: /catalog shows "???" instead of the name until the user finds it
     hidden: NotRequired[bool]
     # shop cats only: the price in points, and how many times someone must have used /catfact to buy it (default 0)
@@ -80,6 +86,58 @@ CUSTOM_CATS: list[CustomCat] = [
         "gift_footer": "Merry Christmas! 🎄",
         "facts": [
             "Christmas Pingus is a gift for everyone who used /catfact on Christmas Day 2026.",
+        ],
+    },
+    {
+        # Given for someone's first /catauction (see commands/gifts.py)
+        "name": "Auction Cat",
+        "tier": "special",
+        "title": "Your cat: Auction Cat!",
+        "photo": "auction_cat.jpg",
+        "credit": "Anne Worner, CC BY-NC-SA 2.0",
+        "gift_footer": "For starting your first auction!",
+        "how_to_get": "start an auction with /catauction",
+        "facts": [
+            "Auction Cat only raised its paw to wave. It now owns a boat.",
+        ],
+    },
+    {
+        # Given for someone's first /sellcats sale (see commands/gifts.py)
+        "name": "Seller Cat",
+        "tier": "special",
+        "title": "Your cat: Seller Cat!",
+        "photo": "seller_cat.jpg",
+        "credit": "Takashi Hososhima, CC BY-SA 2.0",
+        "gift_footer": "For your first sale!",
+        "how_to_get": "sell a cat with /sellcats",
+        "facts": [
+            "Seller Cat runs the register. All sales are final, and so are all naps.",
+        ],
+    },
+    {
+        # Given for someone's first /catshop cat (see commands/gifts.py)
+        "name": "Marketplace Cat",
+        "tier": "special",
+        "title": "Your cat: Marketplace Cat!",
+        "photo": "marketplace_cat.jpg",
+        "credit": "Fuzzy Gerdes, CC BY 2.0",
+        "gift_footer": "For buying your first shop cat!",
+        "how_to_get": "buy a cat from /catshop",
+        "facts": [
+            "Marketplace Cat is a real shop cat named Quincy, from a store in Austin, Texas.",
+        ],
+    },
+    {
+        # Given to both players for their first /cattrade (see commands/gifts.py)
+        "name": "Trader Cat",
+        "tier": "special",
+        "title": "Your cat: Trader Cat!",
+        "photo": "trader_cat.jpg",
+        "credit": "frankieleon, CC BY 2.0",
+        "gift_footer": "For your first trade!",
+        "how_to_get": "trade with someone using /cattrade",
+        "facts": [
+            "Trader Cat is sitting on the money. Trader Cat will not be taking questions.",
         ],
     },
     {
@@ -295,6 +353,6 @@ def cat_weight(name: str) -> float:
     return cat.get("weight", 1.0) if cat else 1.0
 
 
-# Cats that can only be given with /givecat
+# Cats that can only be given: with /givecat, or automatically
 SPECIAL_CATS: dict[str, CustomCat] = {
     cat["name"]: cat for cat in CUSTOM_CATS if cat["tier"] == "special"}

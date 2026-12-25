@@ -84,6 +84,23 @@ async def test_catfact_daily_streak(inventory):
     assert "Daily streak" not in str(i.last.embed.to_dict())
 
 
+async def test_catfact_bonuses(inventory):
+    cats = make_cats(inventory)
+    for _ in range(24):
+        inventory.record(1, "Bombay", "common")
+    i = await run(Cats.catfact, cats, FakeInteraction())
+    assert (i.last.embed.fields[-1].name, i.last.embed.fields[-1].value) == ("/catfact bonus:", "25 uses: **+100 points**")
+    assert inventory.wallet(1, i.created_at.date()).points == 25 + 100  # with the daily streak
+    i = await run(Cats.catfact, cats, FakeInteraction())
+    assert "bonus" not in str(i.last.embed.to_dict())  # only once
+
+    for _ in range(300):  # someone who was past several before the bonuses existed gets them all at once
+        inventory.record(2, "Bombay", "common")
+    i = await run(Cats.catfact, cats, FakeInteraction(user=FakeMember(2, "Bob")))
+    assert i.last.embed.fields[-1].value.count("uses:") == 4
+    assert inventory.wallet(2, i.created_at.date()).points == 25 + 100 + 200 + 500 + 1500
+
+
 async def test_catfact_climbing_the_leaderboard(inventory):
     inventory.record(2, "Sphynx", "common")
     cats = make_cats(inventory)
@@ -239,7 +256,8 @@ def test_givecat_role_check(roles, admin, allowed):
 def test_givecat_hidden_by_default():
     command = Cats.give_cat
     assert command.default_permissions.administrator
-    assert [c.name for c in command.parameters[1].choices] == ["Beta Cat", "Christmas Pingus"]
+    assert [c.name for c in command.parameters[1].choices] == [
+        "Beta Cat", "Christmas Pingus", "Auction Cat", "Seller Cat", "Marketplace Cat", "Trader Cat"]
 
 
 # Error replies

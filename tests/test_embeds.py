@@ -68,13 +68,26 @@ def test_split_field_limit():
     assert "\n".join(chunks).split("\n") == lines
 
 
+SPECIAL_TO_GET = """❌ Auction Cat: start an auction with /catauction
+❌ Seller Cat: sell a cat with /sellcats
+❌ Marketplace Cat: buy a cat from /catshop
+❌ Trader Cat: trade with someone using /cattrade"""
+
+
 def test_inventory_embed_header():
     cats = [FoundCat("Beta Cat", "special", 1), FoundCat("Pingus", "legendary", 2), FoundCat("Bombay", "common", 1)]
     embed = inventory_embed("Alice", cats)
     assert embed.title == "Alice's cats"
     assert embed.description == "Famous cats found: **1/12** (+1 bonus)"  # special cats are a bonus
     assert [(f.name, f.value) for f in embed.fields] == [
-        ("💫 SPECIAL 💫", "Beta Cat ×1"), ("✨ LEGENDARY ✨", "Pingus ×2"), ("⚪ COMMON", "Bombay ×1")]
+        ("💫 SPECIAL 💫", f"Beta Cat ×1\n{SPECIAL_TO_GET}"), ("✨ LEGENDARY ✨", "Pingus ×2"), ("⚪ COMMON", "Bombay ×1")]
+
+
+def test_inventory_embed_special_cats_to_get():
+    embed = inventory_embed("Alice", [FoundCat("Seller Cat", "special", 1)])
+    assert embed.fields[0].value.split("\n")[:2] == ["Seller Cat ×1", "❌ Auction Cat: start an auction with /catauction"]
+    assert "❌ Seller Cat" not in embed.fields[0].value
+    assert "Beta Cat" not in embed.fields[0].value and "Christmas" not in embed.fields[0].value  # limited edition
 
 
 def test_inventory_embed_header_without_special_cats():
@@ -85,9 +98,9 @@ def test_inventory_embed_header_without_special_cats():
 def test_inventory_embed_many_breeds_continues():
     cats = [FoundCat(f"Breed number {i:03d}", "common", 1) for i in range(118)]
     embed = inventory_embed("Alice", cats)
-    assert embed.fields[0].name == "⚪ COMMON"
-    assert embed.fields[1].name == "⚪ COMMON (cont.)"
-    assert sum(len(f.value.split("\n")) for f in embed.fields) == 118
+    assert embed.fields[1].name == "⚪ COMMON"  # after the special cats to get
+    assert embed.fields[2].name == "⚪ COMMON (cont.)"
+    assert sum(len(f.value.split("\n")) for f in embed.fields[1:]) == 118
     assert len(embed) <= 6000
 
 
@@ -236,13 +249,13 @@ def test_catalog_embed_without_breed_list_and_long_lists():
     assert len(many) <= 6000  # Discord's limit for a whole embed
 
 
-def test_catalog_lists_special_cats_only_when_owned():
+def test_catalog_lists_limited_edition_cats_only_when_owned():
     from tetrisbot.cats.embeds import catalog_embed
     without = catalog_embed("Alice", {"Pingus"}, frozenset({"Bombay"}))
-    assert all("SPECIAL" not in f.name and "Beta Cat" not in f.value for f in without.fields)
+    assert (without.fields[0].name, without.fields[0].value) == ("💫 SPECIAL 💫 (0/4)", SPECIAL_TO_GET)
     assert without.description == "**1/12** famous cats and **0/1** common breeds found"
     given = catalog_embed("Alice", {"Pingus", "Beta Cat"}, frozenset({"Bombay"}))
-    assert (given.fields[0].name, given.fields[0].value) == ("💫 SPECIAL 💫 (1)", "✅ Beta Cat")
+    assert (given.fields[0].name, given.fields[0].value) == ("💫 SPECIAL 💫 (1/5)", f"✅ Beta Cat\n{SPECIAL_TO_GET}")
     assert given.description == "**1/12** famous cats (+1 bonus) and **0/1** common breeds found"
     missing = catalog_embed("Alice", {"Beta Cat"}, frozenset({"Bombay"}), only_missing=True)
     assert all("SPECIAL" not in f.name and "Beta Cat" not in f.value for f in missing.fields)

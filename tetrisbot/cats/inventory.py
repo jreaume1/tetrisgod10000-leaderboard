@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from tetrisbot.cats.auction import LAST_CALL, Auction
-from tetrisbot.cats.points import streak_points
+from tetrisbot.cats.points import CATFACT_BONUSES, streak_points
 from tetrisbot.cats.rolls import cat_rarity
 
 
@@ -98,6 +98,9 @@ class Inventory:
             )
         """)
         self._create_catfact_uses()
+        if "bonus_at" not in {column[1] for column in self._db.execute("PRAGMA table_info(catfact_uses)")}:
+            # How many uses they've had the bonuses for. Everyone starts at 0, so nobody misses out on earlier ones
+            self._db.execute("ALTER TABLE catfact_uses ADD COLUMN bonus_at INTEGER NOT NULL DEFAULT 0")
         self._db.execute("""
             CREATE TABLE IF NOT EXISTS wallets (
                 user_id  INTEGER PRIMARY KEY,
@@ -395,6 +398,17 @@ class Inventory:
         """How many cats a user has caught with /catfact."""
         row = self._db.execute("SELECT uses FROM catfact_uses WHERE user_id = ?", (user_id,)).fetchone()
         return row[0] if row else 0
+
+    def claim_catfact_bonuses(self, user_id: int) -> list[tuple[int, int]]:
+        """Pay the /catfact bonuses a user has reached but not had yet, and return them as (uses, points)."""
+        with self._db:
+            row = self._db.execute("SELECT uses, bonus_at FROM catfact_uses WHERE user_id = ?", (user_id,)).fetchone()
+            uses, bonus_at = row or (0, 0)
+            bonuses = [(goal, points) for goal, points in CATFACT_BONUSES.items() if bonus_at < goal <= uses]
+            if bonuses:
+                self._add_points(user_id, sum(points for _, points in bonuses))
+                self._db.execute("UPDATE catfact_uses SET bonus_at = ? WHERE user_id = ?", (uses, user_id))
+        return bonuses
 
     def _take_spares(self, user_id: int, cats: Mapping[str, int]) -> None:
         """Take cats away, always leaving one of each. Call it inside `with self._db`."""

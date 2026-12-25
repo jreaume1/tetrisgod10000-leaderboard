@@ -9,6 +9,7 @@ from tetrisbot.cats.inventory import FoundCat, Inventory, MissingCat
 from tetrisbot.cats.panel_embeds import cat_list, offer_embed, tier_emoji, trade_done_embed, trade_embed
 from tetrisbot.cats.trade import MAX_KINDS, TRADEABLE_TIERS, CatTrade
 from tetrisbot.checks import WRONG_CHANNEL, in_bot_channel, mentions_for
+from tetrisbot.commands.gifts import give_first_time_cat
 from tetrisbot.commands.panels import AmountPanel
 
 log = logging.getLogger(__name__)
@@ -113,6 +114,7 @@ class TradeWindow(discord.ui.View):
         log.info("%s (%s) gave %s to %s (%s) for %s", names[first], first, cat_list(trade.offers[first]) or "nothing",
                  names[second], second, cat_list(trade.offers[second]) or "nothing")
         await interaction.response.edit_message(embed=trade_done_embed(trade, names, self.collections()), view=None)
+        await give_first_time_cat(interaction, self.inventory, "Trader Cat", *self.players.values())
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.danger)
     async def cancel(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:

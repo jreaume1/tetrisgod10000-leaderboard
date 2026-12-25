@@ -12,7 +12,8 @@ ALICE, BOB = FakeMember(1, "Alice"), FakeMember(2, "Bob")
 @pytest.fixture
 def inventory():
     inv = Inventory(":memory:")
-    for user_id, name, tier, count in [(1, "Shrimp", "rare", 3), (2, "Slungus", "epic", 1), (1, "Beta Cat", "special", 1)]:
+    for user_id, name, tier, count in [(1, "Shrimp", "rare", 3), (2, "Slungus", "epic", 1), (1, "Beta Cat", "special", 1),
+                                       (1, "Trader Cat", "special", 1), (2, "Trader Cat", "special", 1)]:
         for _ in range(count):
             inv.record(user_id, name, tier)
     yield inv

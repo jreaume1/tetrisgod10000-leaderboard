@@ -14,6 +14,7 @@ from tetrisbot.cats.panel_embeds import auction_embed, auction_house_embed, auct
 from tetrisbot.cats.points import sell_value
 from tetrisbot.cats.trade import TRADEABLE_TIERS
 from tetrisbot.checks import WRONG_CHANNEL, can_ping, in_bot_channel
+from tetrisbot.commands.gifts import give_first_time_cat
 
 log = logging.getLogger(__name__)
 
@@ -254,6 +255,7 @@ class Auctions(commands.Cog):
             await interaction.followup.send(
                 "Your auction ends early if 24 hours go by without a new bid. The top bidder wins, or you get your cats "
                 "back if nobody has bid.\nYou can cancel it any time before it ends.", ephemeral=True)
+        await give_first_time_cat(interaction, self.inventory, "Auction Cat", user)
 
     @cat_auction.autocomplete("cat")
     async def cat_auction_autocomplete(self, interaction: discord.Interaction,

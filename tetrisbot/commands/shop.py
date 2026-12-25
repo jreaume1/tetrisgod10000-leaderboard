@@ -16,6 +16,7 @@ from tetrisbot.cats.points import SELL_VALUE, cat_day, sale_total, sell_value
 from tetrisbot.cats.tradeup import spare_cats
 from tetrisbot.checks import WRONG_CHANNEL, in_bot_channel
 from tetrisbot.commands.cats import save_with_footer
+from tetrisbot.commands.gifts import give_first_time_cat
 from tetrisbot.commands.panels import MENU_LIMIT, AmountPanel, CatPanel
 from tetrisbot.config import ASSETS_DIR
 
@@ -131,6 +132,7 @@ class SellPanel(AmountPanel):
         await interaction.followup.send(
             f"{self.user.mention} sold {count} cat{'s' if count != 1 else ''} for {points:,} points :)",
             allowed_mentions=discord.AllowedMentions.none())
+        await give_first_time_cat(interaction, self.inventory, "Seller Cat", self.user)
 
 
 class ShopPicker(discord.ui.Select["ShopPanel"]):
@@ -210,6 +212,7 @@ class ShopPanel(CatPanel):
         embed.set_footer(text=footer)
         await interaction.followup.send(f"🛒 {self.user.mention} bought a shop cat for {cat['price']:,} points!",
                                         embed=embed, file=image)
+        await give_first_time_cat(interaction, self.inventory, "Marketplace Cat", self.user)
 
 
 class Shop(commands.Cog):

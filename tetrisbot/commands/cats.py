@@ -89,6 +89,17 @@ class Cats(commands.Cog):
         def add_streak(embed: discord.Embed) -> discord.Embed:
             return embed.add_field(name="🔥 Daily streak:", value=streak, inline=False) if streak else embed
 
+        def add_points(embed: discord.Embed) -> discord.Embed:
+            """Show the streak, and any bonus for how many times they've used /catfact now that this cat is saved."""
+            bonuses = self.inventory.claim_catfact_bonuses(interaction.user.id)
+            add_streak(embed)
+            if bonuses:
+                log.info("%s (%s) got a /catfact bonus: %s", interaction.user.display_name, interaction.user.id,
+                         ", ".join(f"{points} points for {uses} uses" for uses, points in bonuses))
+                embed.add_field(name="/catfact bonus:", inline=False, value="\n".join(
+                    f"{uses:,} uses: **+{points:,} points**" for uses, points in bonuses))
+            return embed
+
         custom_cat = self.roll()
         if custom_cat:
             try:
@@ -101,7 +112,7 @@ class Cats(commands.Cog):
                 embed.set_footer(text=self.record_catch(
                     interaction.user.id, custom_cat["name"], custom_cat["tier"]))
                 await self.spin(interaction, custom_cat["name"], custom_cat["tier"])
-                await interaction.edit_original_response(embed=add_streak(embed), attachments=[image])
+                await interaction.edit_original_response(embed=add_points(embed), attachments=[image])
                 return
 
         try:
@@ -113,7 +124,7 @@ class Cats(commands.Cog):
         embed = breed_cat_embed(cat.breed, cat.image_url, cat.fact)
         embed.set_footer(text=self.record_catch(interaction.user.id, cat.breed, "common"))
         await self.spin(interaction, cat.breed, "common")
-        await interaction.edit_original_response(embed=add_streak(embed))
+        await interaction.edit_original_response(embed=add_points(embed))
 
     async def spin(self, interaction: discord.Interaction, name: str, tier: str) -> None:
         """Show cats going by, at their real /catfact odds, before revealing the one they got.

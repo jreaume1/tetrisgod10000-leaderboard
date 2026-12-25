@@ -1,5 +1,6 @@
 """How cat messages look in Discord."""
 import random
+from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 
@@ -16,6 +17,8 @@ def custom_cat_embed(cat: CustomCat, assets_dir: Path) -> tuple[discord.Embed, d
     """The message and attached picture for a custom cat. Raises FileNotFoundError if the picture is missing."""
     image = discord.File(assets_dir / cat["photo"], filename=cat["photo"])
     label, color = TIERS[cat["tier"]]
+    if "credit" in cat:
+        label += f"\n-# Photo: {cat['credit']}"
     embed = discord.Embed(title=f"**{cat['title']}**", description=label, color=color)
     embed.set_image(url=f"attachment://{cat['photo']}")
     embed.add_field(name="Fun fact:", value=random.choice(cat["facts"]), inline=False)
@@ -66,10 +69,17 @@ def split_field(lines: list[str], limit: int = FIELD_LIMIT) -> list[str]:
     return chunks
 
 
+def special_cats_to_get(owned: Collection[str]) -> list[str]:
+    """One line for each special cat they don't have but can still get. Limited edition ones aren't listed."""
+    return [f"{NOT_CAUGHT_MARK} {name}: {cat['how_to_get']}" for name, cat in SPECIAL_CATS.items()
+            if "how_to_get" in cat and name not in owned]
+
+
 def inventory_embed(display_name: str, cats: list[FoundCat]) -> discord.Embed:
     """A user's whole collection, one field per tier (split into "(cont.)" fields when long).
 
-    Special and shop cats can't be rolled, so they're a bonus on top of the famous cats count.
+    Special and shop cats can't be rolled, so they're a bonus on top of the famous cats count. The special cats they
+    can still get are listed too, with how to get them.
     """
     custom_found = sum(1 for cat in cats if cat.name in ROLLABLE_NAMES)
     special_found = sum(1 for cat in cats if cat.tier in ("special", "shop"))
@@ -80,6 +90,8 @@ def inventory_embed(display_name: str, cats: list[FoundCat]) -> discord.Embed:
                           color=discord.Color.blurple())
     for tier in TIER_ORDER:
         lines = [f"{cat.name} ×{cat.count}" for cat in cats if cat.tier == tier]
+        if tier == "special":
+            lines += special_cats_to_get({cat.name for cat in cats})
         label, _ = TIERS[tier]
         for i, chunk in enumerate(split_field(lines)):
             embed.add_field(name=label if i == 0 else f"{label} (cont.)", value=chunk, inline=False)
@@ -94,8 +106,8 @@ def catalog_embed(display_name: str, owned: set[str], breeds: frozenset[str] | N
                   only_missing: bool = False) -> discord.Embed:
     """Every findable cat with whether someone has found it: custom cats by tier (rarest first), then breeds A-Z.
 
-    Special cats they have come first, as a bonus outside the famous cats count (they're given with /givecat, not
-    found); special cats they don't have aren't listed at all. Shop cats are next, also a bonus. With `only_missing`,
+    Special cats come first, as a bonus outside the famous cats count (they're given, not found). The ones they don't
+    have are only listed if they can still get them, so no limited edition ones. Shop cats are next, also a bonus. With `only_missing`,
     just the cats they haven't found yet, so no special or shop cats. Hidden cats show as "???" until found. `breeds` is None if TheCatAPI couldn't be reached.
     """
     custom = [cat for cat, _ in sorted(CAT_CHANCES, key=lambda item: (item[1], item[0]["name"].lower()))]
@@ -138,11 +150,11 @@ def catalog_embed(display_name: str, owned: set[str], breeds: frozenset[str] | N
             embed.add_field(name=f"{label} ({heading})" if i == 0 else f"{label} (cont.)", value=chunk, inline=False)
 
     special_owned = [name for name in SPECIAL_CATS if name in owned]
-    if not only_missing and special_owned:
-        label, _ = TIERS["special"]
-        embed.add_field(name=f"{label} ({len(special_owned)})",
-                        value="\n".join(f"{CAUGHT_MARK} {name}" for name in special_owned), inline=False)
     if not only_missing:
+        label, _ = TIERS["special"]
+        to_get = special_cats_to_get(owned)
+        embed.add_field(name=f"{label} ({len(special_owned)}/{len(special_owned) + len(to_get)})", inline=False,
+                        value="\n".join([f"{CAUGHT_MARK} {name}" for name in special_owned] + to_get))
         add_tier("shop", shop_names)
     for tier in TIER_ORDER:
         if tier not in ("special", "shop", "common"):

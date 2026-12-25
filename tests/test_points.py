@@ -8,7 +8,7 @@ from conftest import FakeInteraction, FakeMember
 from tetrisbot.cats import panel_embeds
 from tetrisbot.cats.catalog import CUSTOM_CAT_BY_NAME
 from tetrisbot.cats.inventory import CantBuy, Inventory, Wallet
-from tetrisbot.cats.points import SELL_VALUE, cat_day, sell_value
+from tetrisbot.cats.points import CATFACT_BONUSES, SELL_VALUE, cat_day, next_bonus, sell_value
 from tetrisbot.cats.shop_cats import load_shop_cats
 from tetrisbot.cats.tradeup import TRADE_UPS, trade_up_odds
 from tetrisbot.commands import shop
@@ -43,6 +43,13 @@ def test_trading_up_never_makes_points():
         assert average < trade.cost * SELL_VALUE[tier]
 
 
+def test_bonuses_never_get_worse_per_use():
+    goals = list(CATFACT_BONUSES)
+    per_use = [CATFACT_BONUSES[goal] / (goal - before) for before, goal in zip([0, *goals], goals)]
+    assert goals == [25, 50, 100, 250, 500, 750, 1000] and per_use == sorted(per_use)
+    assert (next_bonus(0), next_bonus(25), next_bonus(1000)) == ((25, 100), (50, 200), None)
+
+
 def test_streak(inventory):
     days = [TODAY + timedelta(days=n) for n in range(9)]
     assert [inventory.check_in(1, day) for day in days] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -64,6 +71,7 @@ async def open_sell_panel(inventory):
 
 
 async def test_selling_a_chosen_number_of_each_cat(inventory):
+    inventory.record(1, "Seller Cat", "special")  # so this isn't their first sale
     for name, tier, count in [("Bombay", "common", 5), ("Siamese", "common", 1), ("EVUL FROG", "rare", 3)]:
         give(inventory, name, tier, count)
     panel = await open_sell_panel(inventory)
@@ -185,6 +193,7 @@ def golden_cat(monkeypatch, tmp_path):
 
 
 async def test_shop_panel(inventory, golden_cat):
+    inventory.record(1, "Marketplace Cat", "special")  # so this isn't the first cat they buy
     cog = Shop(inventory, assets_dir=golden_cat)
     i = FakeInteraction()
     await cog.cat_shop.callback(cog, i)

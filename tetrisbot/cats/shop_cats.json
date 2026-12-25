@@ -9,5 +9,18 @@
       "Copy this whole entry into the \"cats\" list below and change it. This example is never sold."
     ]
   },
-  "cats": []
+  "cats": [
+    {
+      "name": "Spinning Cat Cube",
+      "title": "Your cat: Spinning Cat Cube!",
+      "photo": "spinning_cat_cube.gif",
+      "price": 5000,
+      "uses_needed": 100,
+      "facts": [
+        "Six sides, and every one of them is looking at you.",
+        "It has never stopped spinning. Nobody knows who started it.",
+        "Scientists have confirmed that it is a cube."
+      ]
+    }
+  ]
 }

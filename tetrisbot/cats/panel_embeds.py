@@ -8,7 +8,7 @@ from tetrisbot.cats.auction import LAST_CALL, Auction
 from tetrisbot.cats.catalog import SHOP_CATS, TIERS, CustomCat
 from tetrisbot.cats.embeds import HIDDEN_CAT_TEXT, split_field
 from tetrisbot.cats.inventory import FoundCat, Sale, Wallet
-from tetrisbot.cats.points import SELL_VALUE, sell_value, streak_points
+from tetrisbot.cats.points import SELL_VALUE, next_bonus, sell_value, streak_points
 from tetrisbot.cats.rolls import CAT_CHANCES
 from tetrisbot.cats.trade import CatTrade
 from tetrisbot.cats.tradeup import TRADE_UPS, trade_up_odds
@@ -142,6 +142,8 @@ def shop_embed(wallet: Wallet, owned: Collection[str], uses: int, note: str = ""
     """The /catshop panel: every shop cat, cheapest first."""
     text = (f"{wallet_text(wallet)}\nGet points by selling duplicates with /sellcats, and from your first /catfact "
             f"each day (+{streak_points(wallet.streak + 1)} next time).")
+    if bonus := next_bonus(uses):
+        text += f"\nNext /catfact bonus: **{bonus[1]:,}** points at {bonus[0]:,} uses (you're at {uses:,})."
     embed = discord.Embed(title="🛒 Cat shop", description=f"{note}\n\n{text}" if note else text, color=TIERS["shop"][1])
     lines = [shop_line(cat, owned, uses) for cat in SHOP_CATS]
     for i, chunk in enumerate(split_field(lines or ["The shop is empty right now. Check back soon!"])):
