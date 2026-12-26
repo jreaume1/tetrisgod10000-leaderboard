@@ -12,7 +12,11 @@ PANEL_TIMEOUT = 600  # seconds without a click before the panel closes (Discord 
 
 
 class CatPanel(discord.ui.View):
-    """A message with buttons that only the person who opened it can see."""
+    """A message with buttons that only the person who opened it can see.
+
+    Use interaction.channel.send to show everyone what they did. interaction.followup would be a reply to the panel,
+    and because nobody else can see that, it says "Original message was deleted" to them.
+    """
 
     closed_text = "This panel has closed. Use the command again to open a new one."
 

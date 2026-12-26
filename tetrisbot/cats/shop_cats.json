@@ -3,6 +3,7 @@
     "name": "Golden Cat",
     "title": "Your cat: Golden Cat!",
     "photo": "golden_cat.jpg",
+    "category": "famous",
     "price": 25000,
     "uses_needed": 500,
     "facts": [
@@ -11,15 +12,911 @@
   },
   "cats": [
     {
+      "name": "Lonely Cat",
+      "title": "Your cat: Lonely Cat!",
+      "photo": "lonely_cat.gif",
+      "category": "silly",
+      "price": 50,
+      "facts": [
+        "It's waiting for someone to buy it.",
+        "It costs 50 points. Please."
+      ]
+    },
+    {
+      "name": "Sleepy Kitten",
+      "title": "Your cat: Sleepy Kitten!",
+      "photo": "sleepy_kitten.gif",
+      "category": "silly",
+      "price": 60,
+      "facts": [
+        "Shhh. It worked very hard today."
+      ]
+    },
+    {
+      "name": "Blurry Cat",
+      "title": "Your cat: Blurry Cat!",
+      "photo": "blurry_cat.gif",
+      "category": "silly",
+      "price": 60,
+      "facts": [
+        "lfkdsjasnfndsdlkfals"
+      ]
+    },
+    {
+      "name": "Box Cat",
+      "title": "Your cat: Box Cat!",
+      "photo": "box_cat.gif",
+      "category": "silly",
+      "price": 75,
+      "facts": [
+        "It's in the box. Schrödinger can relax."
+      ]
+    },
+    {
+      "name": "Nose Cat",
+      "title": "Your cat: Nose Cat!",
+      "photo": "nose_cat.gif",
+      "category": "silly",
+      "price": 75,
+      "facts": [
+        "Boop."
+      ]
+    },
+    {
+      "name": "Skateboard Cat",
+      "title": "Your cat: Skateboard Cat!",
+      "photo": "skateboard_cat.gif",
+      "category": "famous",
+      "price": 500,
+      "uses_needed": 50,
+      "facts": [
+        "get real",
+        "It doesn't wear a helmet because it has nine lives."
+      ]
+    },
+    {
+      "name": "Asking Cat",
+      "title": "Your cat: Asking Cat!",
+      "photo": "asking_cat.gif",
+      "category": "silly",
+      "price": 75,
+      "facts": [
+        "Excuse me. Are you going to finish that?",
+        "One polite tap means yes. Two means now.",
+        "It'll ask again in five seconds."
+      ]
+    },
+    {
+      "name": "Boing Cat",
+      "title": "Your cat: Boing Cat!",
+      "photo": "boing_cat.gif",
+      "category": "silly",
+      "price": 75,
+      "facts": [
+        "Boing boing.",
+        "It has springs. Don't check."
+      ]
+    },
+    {
+      "name": "Paw Pat Cat",
+      "title": "Your cat: Paw Pat Cat!",
+      "photo": "paw_pat_cat.gif",
+      "category": "silly",
+      "price": 75,
+      "facts": [
+        "It says it hates this but it hasn't moved."
+      ]
+    },
+    {
+      "name": "Butt Naked Cat",
+      "title": "Your cat: Butt Naked Cat!",
+      "photo": "butt_naked_cat.jpg",
+      "category": "silly",
+      "price": 100,
+      "facts": [
+        "#repost"
+      ]
+    },
+    {
+      "name": "Screaming Cat",
+      "title": "Your cat: Screaming Cat!",
+      "photo": "screaming_cat.gif",
+      "category": "famous",
+      "price": 300,
+      "facts": [
+        "AAAAAAAAAAAAAAA"
+      ]
+    },
+    {
+      "name": "Tongue Cat",
+      "title": "Your cat: Tongue Cat!",
+      "photo": "tongue_cat.gif",
+      "category": "silly",
+      "price": 75,
+      "facts": [
+        "Mlem."
+      ]
+    },
+    {
+      "name": "Backflip Dog",
+      "title": "Your cat: Backflip Dog!",
+      "photo": "backflip_dog.gif",
+      "category": "dog",
+      "price": 250,
+      "cats_needed": 25,
+      "facts": [
+        "No thoughts. Just backflip."
+      ]
+    },
+    {
+      "name": "Door Cat",
+      "title": "Your cat: Door Cat!",
+      "photo": "door_cat.gif",
+      "category": "silly",
+      "price": 150,
+      "facts": [
+        "Nope."
+      ]
+    },
+    {
+      "name": "Drool Cat",
+      "title": "Your cat: Drool Cat!",
+      "photo": "drool_cat.gif",
+      "category": "silly",
+      "price": 100,
+      "facts": [
+        "The drool has been measured. It's a personal best."
+      ]
+    },
+    {
+      "name": "Smiling Cat",
+      "title": "Your cat: Smiling Cat!",
+      "photo": "smiling_cat.gif",
+      "category": "silly",
+      "price": 100,
+      "facts": [
+        "It's smiling because it knows what it did."
+      ]
+    },
+    {
+      "name": "Burger Dog",
+      "title": "Your cat: Burger Dog!",
+      "photo": "burger_dog.gif",
+      "category": "dog",
+      "price": 125,
+      "facts": [
+        "It has never run this fast for anything else. Burger Cat should be worried."
+      ]
+    },
+    {
+      "name": "Knife Cat",
+      "title": "Your cat: Knife Cat!",
+      "photo": "knife_cat.gif",
+      "category": "famous",
+      "price": 400,
+      "uses_needed": 25,
+      "facts": [
+        "Knife Cat just wants to talk... maybe."
+      ]
+    },
+    {
+      "name": "Pufferfish Cat",
+      "title": "Your cat: Pufferfish Cat!",
+      "photo": "pufferfish_cat.gif",
+      "category": "silly",
+      "price": 200,
+      "cats_needed": 10,
+      "facts": [
+        "Pufferfish Cat isn't fat, its belly is just super inflated. 🫃"
+      ]
+    },
+    {
+      "name": "Workout Kitten",
+      "title": "Your cat: Workout Kitten!",
+      "photo": "workout_kitten.gif",
+      "category": "silly",
+      "price": 125,
+      "facts": [
+        "One more rep!"
+      ]
+    },
+    {
+      "name": "Croc Cat",
+      "title": "Your cat: Croc Cat!",
+      "photo": "croc_cat.gif",
+      "category": "silly",
+      "price": 150,
+      "facts": [
+        "This car is in sport mode."
+      ]
+    },
+    {
+      "name": "Excited Dog",
+      "title": "Your cat: Excited Dog!",
+      "photo": "excited_dog.gif",
+      "category": "dog",
+      "price": 100,
+      "facts": [
+        "YOU'RE HOME! You were gone for four minutes."
+      ]
+    },
+    {
+      "name": "Oak Log Cat",
+      "title": "Your cat: Oak Log Cat!",
+      "photo": "oak_log_cat.gif",
+      "category": "video game",
+      "price": 200,
+      "cats_needed": 10,
+      "facts": [
+        "Oak Log Cat climbed one block and called it a day."
+      ]
+    },
+    {
+      "name": "Shakey Wobbles",
+      "title": "Your cat: Shakey Wobbles!",
+      "photo": "shakey_wobbles.gif",
+      "category": "silly",
+      "price": 150,
+      "facts": [
+        "It wobbles, but it won't fall down."
+      ]
+    },
+    {
+      "name": "Hedgehog Cat",
+      "title": "Your cat: Hedgehog Cat!",
+      "photo": "hedgehog_cat.gif",
+      "category": "silly",
+      "price": 150,
+      "facts": [
+        "It tried petting the hedgehog. Once."
+      ]
+    },
+    {
+      "name": "Laughing Cat",
+      "title": "Your cat: Laughing Cat!",
+      "photo": "laughing_cat.gif",
+      "category": "silly",
+      "price": 150,
+      "facts": [
+        "It remembered something you did in 2016."
+      ]
+    },
+    {
+      "name": "Stinky Smelly Dog",
+      "title": "Your cat: Stinky Smelly Dog!",
+      "photo": "stinky_smelly_dog.gif",
+      "category": "dog",
+      "price": 150,
+      "facts": [
+        "You stink."
+      ]
+    },
+    {
+      "name": "Bird Cat",
+      "title": "Your cat: Bird Cat!",
+      "photo": "bird_cat.gif",
+      "category": "silly",
+      "price": 200,
+      "facts": [
+        "It's a bird! It's a cat! Actually, it's both!"
+      ]
+    },
+    {
+      "name": "Dog Filter Cat",
+      "title": "Your cat: Dog Filter Cat!",
+      "photo": "dog_filter_cat.gif",
+      "category": "silly",
+      "price": 125,
+      "facts": [
+        "It's asking you to delete this video."
+      ]
+    },
+    {
+      "name": "Lava Cat",
+      "title": "Your cat: Lava Cat!",
+      "photo": "lava_cat.gif",
+      "category": "video game",
+      "price": 250,
+      "cats_needed": 25,
+      "facts": [
+        "Noooooo!! Lava Cat!!!! Don't drink the lava you silly cat! Your head's on fire!!"
+      ]
+    },
+    {
+      "name": "Bath Cat",
+      "title": "Your cat: Bath Cat!",
+      "photo": "bath_cat.gif",
+      "category": "silly",
+      "price": 150,
+      "facts": [
+        "It will remember this..."
+      ]
+    },
+    {
+      "name": "Big Chilling Cat",
+      "title": "Your cat: Big Chilling Cat!",
+      "photo": "big_chilling_cat.gif",
+      "category": "silly",
+      "price": 125,
+      "facts": [
+        "Big chilling."
+      ]
+    },
+    {
+      "name": "Shy Kitten",
+      "title": "Your cat: Shy Kitten!",
+      "photo": "shy_kitten.gif",
+      "category": "silly",
+      "price": 200,
+      "facts": [
+        "Shy Kitten came to say hi, and then forgot how."
+      ]
+    },
+    {
+      "name": "Happy Cat",
+      "title": "Your cat: Happy Cat!",
+      "photo": "happy_cat.gif",
+      "category": "silly",
+      "price": 250,
+      "facts": [
+        "Yippee!!!!!"
+      ]
+    },
+    {
+      "name": "Minecraft Fight Cats",
+      "title": "Your cat: Minecraft Fight Cats!",
+      "photo": "minecraft_fight_cats.gif",
+      "category": "video game",
+      "price": 300,
+      "cats_needed": 50,
+      "facts": [
+        "PvP is enabled on this server. This started over a fish."
+      ]
+    },
+    {
+      "name": "Burger Cat",
+      "title": "Your cat: Burger Cat!",
+      "photo": "burger_cat.gif",
+      "category": "famous",
+      "price": 250,
+      "facts": [
+        "One kitten, hold the pickles. Meal does not come with fries."
+      ]
+    },
+    {
+      "name": "Frightened Cat",
+      "title": "Your cat: Frightened Cat!",
+      "photo": "frightened_cat.gif",
+      "category": "silly",
+      "price": 250,
+      "facts": [
+        "You have frightened the animal! :("
+      ]
+    },
+    {
+      "name": "Melon Cats",
+      "title": "Your cat: Melon Cats!",
+      "photo": "melon_cats.gif",
+      "category": "silly",
+      "price": 300,
+      "facts": [
+        "Strike!",
+        "Three cats, one melon."
+      ]
+    },
+    {
+      "name": "Potion Cat",
+      "title": "Your cat: Potion Cat!",
+      "photo": "potion_cat.gif",
+      "category": "video game",
+      "price": 300,
+      "cats_needed": 50,
+      "facts": [
+        "The blowdryer was on the wrong setting. D:"
+      ]
+    },
+    {
+      "name": "Rigby Cat",
+      "title": "Your cat: Rigby Cat!",
+      "photo": "rigby_cat.gif",
+      "category": "famous",
+      "price": 250,
+      "cats_needed": 25,
+      "facts": [
+        "No thoughts. Only blep."
+      ]
+    },
+    {
+      "name": "Wawa Calling Cat",
+      "title": "Your cat: Wawa Calling Cat!",
+      "photo": "wawa_calling_cat.gif",
+      "category": "famous",
+      "price": 250,
+      "facts": [
+        "Wa wa. Wa wa wa wa wa.",
+        "Experts have translated its call. It requires a Wawa submarine sandwich."
+      ]
+    },
+    {
+      "name": "Karaoke Cat",
+      "title": "Your cat: Karaoke Cat!",
+      "photo": "karaoke_cat.gif",
+      "category": "silly",
+      "price": 300,
+      "cats_needed": 50,
+      "facts": [
+        "This next one goes out to whoever has the treats."
+      ]
+    },
+    {
+      "name": "OK Dog",
+      "title": "Your cat: OK Dog!",
+      "photo": "ok_dog.gif",
+      "category": "dog",
+      "price": 200,
+      "facts": [
+        "ok"
+      ]
+    },
+    {
+      "name": "Campfire Cat",
+      "title": "Your cat: Campfire Cat!",
+      "photo": "campfire_cat.gif",
+      "category": "video game",
+      "price": 300,
+      "facts": [
+        "Campfire Cat knows a very scary story about a vacuum cleaner, but it's too scared to tell it."
+      ]
+    },
+    {
+      "name": "Missile Strike Cat",
+      "title": "Your cat: Missile Strike Cat!",
+      "photo": "missile_strike_cat.gif",
+      "category": "exploding",
+      "price": 500,
+      "uses_needed": 50,
+      "facts": [
+        "Target acquired: this kitten.",
+        "It called in the airstrike itself.",
+        "The wall did not survive. The cat is fine."
+      ]
+    },
+    {
+      "name": "Cheeseburger Cat",
+      "title": "Your cat: Cheeseburger Cat!",
+      "photo": "cheeseburger_cat.gif",
+      "category": "famous",
+      "price": 250,
+      "facts": [
+        "It can has chezburger."
+      ]
+    },
+    {
+      "name": "Minecart Cat",
+      "title": "Your cat: Minecart Cat!",
+      "photo": "minecart_cat.gif",
+      "category": "video game",
+      "price": 400,
+      "cats_needed": 75,
+      "facts": [
+        "Please keep your paws inside the minecart at all times."
+      ]
+    },
+    {
+      "name": "Exploding Cat",
+      "title": "Your cat: Exploding Cat!",
+      "photo": "exploding_cat.gif",
+      "category": "exploding",
+      "price": 400,
+      "uses_needed": 25,
+      "facts": [
+        "Please stand back."
+      ]
+    },
+    {
+      "name": "Vibe Dog",
+      "title": "Your cat: Vibe Dog!",
+      "photo": "vibe_dog.gif",
+      "category": "dog",
+      "price": 300,
+      "cats_needed": 50,
+      "facts": [
+        "It can see the music.",
+        "It has transcended fetch."
+      ]
+    },
+    {
+      "name": "High Five Cat",
+      "title": "Your cat: High Five Cat!",
+      "photo": "high_five_cat.gif",
+      "category": "silly",
+      "price": 300,
+      "facts": [
+        "Up high!",
+        "It never leaves anyone hanging."
+      ]
+    },
+    {
+      "name": "Yapping Cat",
+      "title": "Your cat: Yapping Cat!",
+      "photo": "yapping_cat.gif",
+      "category": "famous",
+      "price": 200,
+      "cats_needed": 10,
+      "facts": [
+        "gdflkg kfdlg ; ; ;gfhfgh"
+      ]
+    },
+    {
+      "name": "Dancing Kittens",
+      "title": "Your cat: Dancing Kittens!",
+      "photo": "dancing_kittens.gif",
+      "category": "silly",
+      "price": 400,
+      "cats_needed": 75,
+      "facts": [
+        "The Dancing Kittens were the only finalists in Dancing with the Stars history to stop mid-routine and chase the spotlight."
+      ]
+    },
+    {
+      "name": "Creeper Cat",
+      "title": "Your cat: Creeper Cat!",
+      "photo": "creeper_cat.gif",
+      "category": "video game",
+      "price": 500,
+      "uses_needed": 50,
+      "facts": [
+        "Creeper Cat has been dancing all night to keep the phantoms away."
+      ]
+    },
+    {
+      "name": "Headbang Dog",
+      "title": "Your cat: Headbang Dog!",
+      "photo": "headbang_dog.gif",
+      "category": "dog",
+      "price": 400,
+      "cats_needed": 75,
+      "facts": [
+        "It's really into the song that's playing."
+      ]
+    },
+    {
+      "name": "High Motion Cat",
+      "title": "Your cat: High Motion Cat!",
+      "photo": "high_motion_cat.gif",
+      "category": "famous",
+      "price": 200,
+      "facts": [
+        "high motion"
+      ]
+    },
+    {
+      "name": "Infinite Cat",
+      "title": "Your cat: Infinite Cat!",
+      "photo": "infinite_cat.gif",
+      "category": "silly",
+      "price": 500,
+      "cats_needed": 150,
+      "facts": [
+        "Expected 1 cat, got infinite."
+      ]
+    },
+    {
+      "name": "Rave Cat",
+      "title": "Your cat: Rave Cat!",
+      "photo": "rave_cat.gif",
+      "category": "famous",
+      "price": 600,
+      "uses_needed": 100,
+      "facts": [
+        "Rave Cat came for the lasers. It has been here since Thursday."
+      ]
+    },
+    {
+      "name": "Scrolling Dog",
+      "title": "Your cat: Scrolling Dog!",
+      "photo": "scrolling_dog.gif",
+      "category": "dog",
+      "price": 250,
+      "facts": [
+        "Scrolling dog got blocked by its ex. :("
+      ]
+    },
+    {
+      "name": "Spinning Dog Cube",
+      "title": "Your cat: Spinning Dog Cube!",
+      "photo": "spinning_dog_cube.gif",
+      "category": "dog",
+      "price": 600,
+      "uses_needed": 100,
+      "facts": [
+        "A worthy rival to the Spinning Cat Cube."
+      ]
+    },
+    {
+      "name": "Freaky Cat",
+      "title": "Your cat: Freaky Cat!",
+      "photo": "freaky_cat.gif",
+      "category": "famous",
+      "price": 400,
+      "uses_needed": 25,
+      "facts": [
+        "Freak level: ∞. Please stop making eye contact with it."
+      ]
+    },
+    {
+      "name": "Mango Cat",
+      "title": "Your cat: Mango Cat!",
+      "photo": "mango_cat.gif",
+      "category": "silly",
+      "price": 400,
+      "facts": [
+        "Ripe and ready to dance."
+      ]
+    },
+    {
+      "name": "Flying Dog",
+      "title": "Your cat: Flying Dog!",
+      "photo": "flying_dog.gif",
+      "category": "dog",
+      "price": 500,
+      "cats_needed": 100,
+      "facts": [
+        "Yeet."
+      ]
+    },
+    {
+      "name": "Wah Serval",
+      "title": "Your cat: Wah Serval!",
+      "photo": "wah_serval.gif",
+      "category": "silly",
+      "price": 250,
+      "facts": [
+        "Wahhh!!",
+        "Wah Serval is at least 40% ears."
+      ]
+    },
+    {
+      "name": "Galaxy Cat",
+      "title": "Your cat: Galaxy Cat!",
+      "photo": "galaxy_cat.gif",
+      "category": "video game",
+      "price": 800,
+      "uses_needed": 250,
+      "facts": [
+        "In space, no one can hear you meow."
+      ]
+    },
+    {
+      "name": "Nuke Button Cat",
+      "title": "Your cat: Nuke Button Cat!",
+      "photo": "nuke_button_cat.gif",
+      "category": "exploding",
+      "price": 800,
+      "uses_needed": 250,
+      "facts": [
+        "Someone left the button within paw's reach. Nuke Button Cat would press it again too..."
+      ]
+    },
+    {
+      "name": "Blushing Cat",
+      "title": "Your cat: Blushing Cat!",
+      "photo": "blushing_cat.gif",
+      "category": "famous",
+      "price": 300,
+      "facts": [
+        "Someone told it that it's pretty.",
+        "It likes you, but it's embarrassed to tell you."
+      ]
+    },
+    {
+      "name": "Cat Activity Cat",
+      "title": "Your cat: Cat Activity Cat!",
+      "photo": "cat_activity_cat.gif",
+      "category": "famous",
+      "price": 250,
+      "facts": [
+        "⚠️ Cat activity has been detected in your area. ⚠️"
+      ]
+    },
+    {
+      "name": "Good Boy",
+      "title": "Your cat: Good Boy!",
+      "photo": "good_boy.gif",
+      "category": "dog",
+      "price": 250,
+      "facts": [
+        "Who's a good boy? Him. It's him."
+      ]
+    },
+    {
+      "name": "Bwah Cat",
+      "title": "Your cat: Bwah Cat!",
+      "photo": "bwah_cat.gif",
+      "category": "silly",
+      "price": 300,
+      "facts": [
+        "BWAHHHHHHH!!"
+      ]
+    },
+    {
+      "name": "Train Cat",
+      "title": "Your cat: Train Cat!",
+      "photo": "train_cat.gif",
+      "category": "silly",
+      "price": 600,
+      "uses_needed": 100,
+      "facts": [
+        "Now arriving at platform nine lives."
+      ]
+    },
+    {
+      "name": "Snow Leopard Cubes",
+      "title": "Your cat: Snow Leopard Cubes!",
+      "photo": "snow_leopard_cubes.gif",
+      "category": "silly",
+      "price": 600,
+      "uses_needed": 100,
+      "facts": [
+        "They're all looking at you."
+      ]
+    },
+    {
+      "name": "Dancing Dog",
+      "title": "Your cat: Dancing Dog!",
+      "photo": "dancing_dog.gif",
+      "category": "dog",
+      "price": 500,
+      "cats_needed": 100,
+      "facts": [
+        "It waited until you left the kitchen to do this."
+      ]
+    },
+    {
+      "name": "Giant Cat",
+      "title": "Your cat: Giant Cat!",
+      "photo": "giant_cat.gif",
+      "category": "silly",
+      "price": 600,
+      "uses_needed": 100,
+      "facts": [
+        "Big."
+      ]
+    },
+    {
+      "name": "Hug Cat",
+      "title": "Your cat: Hug Cat!",
+      "photo": "hug_cat.gif",
+      "category": "famous",
+      "price": 500,
+      "cats_needed": 100,
+      "facts": [
+        "Come here.",
+        "Hug Cat heard you had a bad day."
+      ]
+    },
+    {
+      "name": "Matthew",
+      "title": "Your cat: Matthew!",
+      "photo": "matthew.gif",
+      "category": "dog",
+      "price": 600,
+      "uses_needed": 100,
+      "facts": [
+        "Matthew"
+      ]
+    },
+    {
+      "name": "Mental Decline Cat",
+      "title": "Your cat: Mental Decline Cat!",
+      "photo": "mental_decline_cat.gif",
+      "category": "famous",
+      "price": 400,
+      "facts": [
+        "It used to do its taxes. Now Mental Decline Cat is wanted by the IRS."
+      ]
+    },
+    {
+      "name": "DJ Dog",
+      "title": "Your cat: DJ Dog!",
+      "photo": "dj_dog.gif",
+      "category": "dog",
+      "price": 800,
+      "uses_needed": 250,
+      "facts": [
+        "It drops the bass, and then the ball."
+      ]
+    },
+    {
+      "name": "Wobble Cat",
+      "title": "Your cat: Wobble Cat!",
+      "photo": "wobble_cat.gif",
+      "category": "famous",
+      "price": 800,
+      "uses_needed": 250,
+      "facts": [
+        "Dam dam dam di di di di."
+      ]
+    },
+    {
+      "name": "Big Floppa",
+      "title": "Your cat: Big Floppa!",
+      "photo": "big_floppa.gif",
+      "category": "famous",
+      "price": 1500,
+      "uses_needed": 500,
+      "facts": [
+        "He's big, and he's a floppa."
+      ]
+    },
+    {
+      "name": "Wiwiwi Cat",
+      "title": "Your cat: Wiwiwi Cat!",
+      "photo": "wiwiwi_cat.gif",
+      "category": "famous",
+      "price": 800,
+      "uses_needed": 250,
+      "facts": [
+        "Wi wi wi.",
+        "Wi wi wi wi wi wi."
+      ]
+    },
+    {
+      "name": "Meow Cube",
+      "title": "Your cat: Meow Cube!",
+      "photo": "meow_cube.gif",
+      "category": "famous",
+      "price": 1200,
+      "uses_needed": 500,
+      "facts": [
+        "MEOW MEOW MEOW MEOW.",
+        "It's meowing on all six sides."
+      ]
+    },
+    {
+      "name": "Bingus",
+      "title": "Your cat: Bingus!",
+      "photo": "bingus.gif",
+      "category": "famous",
+      "price": 2000,
+      "uses_needed": 1000,
+      "facts": [
+        "Bingus is calling. You have to answer."
+      ]
+    },
+    {
+      "name": "Catboy",
+      "title": "Your cat: Catboy!",
+      "photo": "catboy.gif",
+      "category": "silly",
+      "price": 1200,
+      "uses_needed": 500,
+      "facts": [
+        "meow"
+      ]
+    },
+    {
       "name": "Spinning Cat Cube",
       "title": "Your cat: Spinning Cat Cube!",
       "photo": "spinning_cat_cube.gif",
+      "category": "silly",
       "price": 5000,
       "uses_needed": 100,
       "facts": [
         "Six sides, and every one of them is looking at you.",
         "It has never stopped spinning. Nobody knows who started it.",
         "Scientists have confirmed that it is a cube."
+      ]
+    },
+    {
+      "name": "67 Cat",
+      "title": "Your cat: 67 Cat!",
+      "photo": "67_cat.gif",
+      "category": "famous",
+      "price": 6767,
+      "uses_needed": 67,
+      "facts": [
+        "67676767"
       ]
     }
   ]

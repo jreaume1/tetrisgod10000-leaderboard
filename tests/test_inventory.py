@@ -127,6 +127,17 @@ def test_leaderboard_rarer_cats_win_tie(inventory, winner, loser):
     assert [entry.user_id for entry in inventory.leaderboard()] == [2, 1]
 
 
+def test_leaderboard_leaves_out_the_bot(inventory):
+    from tetrisbot.config import TETRISBOT_USER_ID
+    inventory.record(1, "Bombay", "common")
+    for name, tier in [("Bombay", "common"), ("Pingus", "legendary")]:
+        inventory.record(TETRISBOT_USER_ID, name, tier)
+    inventory.give_points(TETRISBOT_USER_ID, -5)
+    assert [entry.user_id for entry in inventory.leaderboard()] == [1]
+    assert inventory.rank(1) == 1
+    assert inventory.points_leaderboard() == [(TETRISBOT_USER_ID, -5)]  # but it's on this one
+
+
 def test_leaderboard_special_cats_do_not_break_ties(inventory):
     inventory.record(1, "Beta Cat", "special")
     set_first_found(inventory, 1, "Beta Cat", "2026-12-02T00:00:00+00:00")

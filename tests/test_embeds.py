@@ -68,7 +68,7 @@ def test_split_field_limit():
     assert "\n".join(chunks).split("\n") == lines
 
 
-SPECIAL_TO_GET = """❌ Auction Cat: start an auction with /catauction
+SPECIAL_TO_GET = """❌ Auction Cat: start an auction with /catauction, or bid on one
 ❌ Seller Cat: sell a cat with /sellcats
 ❌ Marketplace Cat: buy a cat from /catshop
 ❌ Trader Cat: trade with someone using /cattrade"""
@@ -80,14 +80,22 @@ def test_inventory_embed_header():
     assert embed.title == "Alice's cats"
     assert embed.description == "Famous cats found: **1/12** (+1 bonus)"  # special cats are a bonus
     assert [(f.name, f.value) for f in embed.fields] == [
-        ("💫 SPECIAL 💫", f"Beta Cat ×1\n{SPECIAL_TO_GET}"), ("✨ LEGENDARY ✨", "Pingus ×2"), ("⚪ COMMON", "Bombay ×1")]
+        ("💫 SPECIAL 💫", "Beta Cat ×1"), ("✨ LEGENDARY ✨", "Pingus ×2"), ("⚪ COMMON", "Bombay ×1")]
 
 
-def test_inventory_embed_special_cats_to_get():
-    embed = inventory_embed("Alice", [FoundCat("Seller Cat", "special", 1)])
-    assert embed.fields[0].value.split("\n")[:2] == ["Seller Cat ×1", "❌ Auction Cat: start an auction with /catauction"]
-    assert "❌ Seller Cat" not in embed.fields[0].value
-    assert "Beta Cat" not in embed.fields[0].value and "Christmas" not in embed.fields[0].value  # limited edition
+def test_inventory_embed_shop_cats(monkeypatch):
+    from tetrisbot.cats import embeds
+    monkeypatch.setattr(embeds, "SHOP_CATS", [{"name": "Knife Cat"}, {"name": "Lava Cat"}])
+    bombay = FoundCat("Bombay", "common", 1)
+    none_yet = inventory_embed("Alice", [bombay])
+    assert (none_yet.fields[0].name, none_yet.fields[0].value) == (
+        "🛒 SHOP CAT 🛒 (0/2)", "None yet. You can buy some in /catshop!")
+    bought = inventory_embed("Alice", [FoundCat("Knife Cat", "shop", 1), bombay])
+    assert (bought.fields[0].name, bought.fields[0].value) == ("🛒 SHOP CAT 🛒 (1/2)", "Knife Cat ×1")
+    assert "❌" not in str(bought.to_dict())  # only the catalog lists cats they don't have
+    catalog = embeds.catalog_embed("Alice", {"Knife Cat", "Seller Cat"}, frozenset({"Bombay"}))
+    assert catalog.description == "**0/13** cats found (+1 bonus) and **1/2** shop cats bought"
+    assert [f.name for f in catalog.fields[-2:]] == ["⚪ COMMON (0/1)", "🛒 SHOP CAT 🛒 (1/2)"]  # shop cats come last
 
 
 def test_inventory_embed_header_without_special_cats():
@@ -98,9 +106,8 @@ def test_inventory_embed_header_without_special_cats():
 def test_inventory_embed_many_breeds_continues():
     cats = [FoundCat(f"Breed number {i:03d}", "common", 1) for i in range(118)]
     embed = inventory_embed("Alice", cats)
-    assert embed.fields[1].name == "⚪ COMMON"  # after the special cats to get
-    assert embed.fields[2].name == "⚪ COMMON (cont.)"
-    assert sum(len(f.value.split("\n")) for f in embed.fields[1:]) == 118
+    assert [f.name for f in embed.fields[:2]] == ["⚪ COMMON", "\u200b"]  # no repeated heading
+    assert sum(len(f.value.split("\n")) for f in embed.fields) == 118
     assert len(embed) <= 6000
 
 
@@ -222,11 +229,24 @@ def test_catalog_embed_marks_caught_and_not():
     from tetrisbot.cats.embeds import catalog_embed
     embed = catalog_embed("Alice", {"Pingus", "Bombay"}, frozenset({"Bombay", "Siamese", "Abyssinian"}))
     assert embed.title == "Alice's cat catalog"
-    assert embed.description == "**1/12** famous cats and **1/3** common breeds found"
+    assert embed.description == "**2/15** cats found"  # famous cats and breeds together
     fields = {f.name: f.value for f in embed.fields}
     assert fields["⚪ COMMON (1/3)"] == "❌ Abyssinian\n✅ Bombay\n❌ Siamese"
     assert "✅ Pingus" in "\n".join(fields.values())
     assert all("Beta Cat" not in value for value in fields.values())  # special cats only show once you have them
+
+
+def test_catalog_pages(monkeypatch):
+    from tetrisbot.cats import embeds
+    breeds = frozenset(f"Breed number {n:03d}" for n in range(70))
+    assert len(embeds.catalog_pages(embeds.catalog_embed("Alice", set(), breeds))) == 1  # no pages until it needs them
+    monkeypatch.setattr(embeds, "SHOP_CATS", [{"name": f"Shop cat number {n:03d}"} for n in range(200)])
+    catalog = embeds.catalog_embed("Alice", set(), breeds)
+    pages = embeds.catalog_pages(catalog)
+    assert len(catalog) > 6000 and all(len(page) < 6000 for page in pages)
+    assert [field.value for page in pages for field in page.fields] == [field.value for field in catalog.fields]
+    assert pages[0].footer.text == f"Page 1 of {len(pages)} · /catalog only_missing:False page:2 for more"
+    assert pages[-1].footer.text == f"Page {len(pages)} of {len(pages)}" and pages[-1].title == catalog.title
 
 
 def test_catalog_embed_hidden_cats():
@@ -241,7 +261,8 @@ def test_catalog_embed_hidden_cats():
 def test_catalog_embed_without_breed_list_and_long_lists():
     from tetrisbot.cats.embeds import catalog_embed
     embed = catalog_embed("Alice", set(), None)
-    assert embed.description == "**0/12** famous cats found (couldn't get the common breeds right now)"
+    assert embed.description == (
+        "**0/12** cats found\n(Couldn't get the common breeds right now, so they aren't counted.)")
     assert (embed.fields[-1].name, embed.fields[-1].value) == ("⚪ COMMON", "Couldn't get the breed list right now.")
     many = catalog_embed("Alice", set(), frozenset(f"Breed number {n:03d}" for n in range(118)))
     assert "⚪ COMMON (cont.)" in [f.name for f in many.fields]
@@ -253,9 +274,18 @@ def test_catalog_lists_limited_edition_cats_only_when_owned():
     from tetrisbot.cats.embeds import catalog_embed
     without = catalog_embed("Alice", {"Pingus"}, frozenset({"Bombay"}))
     assert (without.fields[0].name, without.fields[0].value) == ("💫 SPECIAL 💫 (0/4)", SPECIAL_TO_GET)
-    assert without.description == "**1/12** famous cats and **0/1** common breeds found"
+    assert without.description == "**1/13** cats found"
     given = catalog_embed("Alice", {"Pingus", "Beta Cat"}, frozenset({"Bombay"}))
     assert (given.fields[0].name, given.fields[0].value) == ("💫 SPECIAL 💫 (1/5)", f"✅ Beta Cat\n{SPECIAL_TO_GET}")
-    assert given.description == "**1/12** famous cats (+1 bonus) and **0/1** common breeds found"
+    assert given.description == "**1/13** cats found (+1 bonus)"
     missing = catalog_embed("Alice", {"Beta Cat"}, frozenset({"Bombay"}), only_missing=True)
     assert all("SPECIAL" not in f.name and "Beta Cat" not in f.value for f in missing.fields)
+
+
+def test_catalog_shows_locked_tiers(sample_cats):
+    from tetrisbot.cats.embeds import catalog_embed
+
+    def headings(uses):
+        return [field.name for field in catalog_embed("Alice", set(), frozenset(), uses=uses).fields]
+    assert "✨ LEGENDARY ✨ (0/2) · 🔒 12/50 catfacts" in headings(12)
+    assert "✨ LEGENDARY ✨ (0/2)" in headings(50)

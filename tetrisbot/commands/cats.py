@@ -9,24 +9,34 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from tetrisbot.cats.catalog import CUSTOM_CAT_BY_NAME, SPECIAL_CATS, TIERS, CustomCat
+from tetrisbot.cats.catalog import CUSTOM_CAT_BY_NAME, SPECIAL_CATS, TIER_USES_NEEDED, TIERS, CustomCat
 from tetrisbot.cats.catapi import CatAPI, CatAPIError
 from tetrisbot.cats.christmas import CHRISTMAS_CAT, is_christmas
 from tetrisbot.cats.embeds import (
     HIDDEN_CAT_TEXT,
+    add_points_field,
     breed_cat_embed,
     catalog_embed,
+    catalog_pages,
     collection_footer,
     custom_cat_embed,
     found_text,
     inventory_embed,
     leaderboard_embed,
     leaderboard_page_count,
+    wait_until,
 )
 from tetrisbot.cats.inventory import Inventory
 from tetrisbot.cats.panel_embeds import shown_name, tier_emoji
-from tetrisbot.cats.points import cat_day, streak_points
-from tetrisbot.cats.rolls import roll_custom_cat
+from tetrisbot.cats.points import (
+    CATFACT_COST,
+    CATFACT_DOUBLES_EVERY,
+    CATFACT_POINTS,
+    cat_day,
+    catfact_cost,
+    next_cat_day,
+)
+from tetrisbot.cats.rolls import roll_custom_cat, unlocked
 from tetrisbot.checks import WRONG_CHANNEL, can_give_cats, in_bot_channel
 from tetrisbot.commands.spin import build_reel, spin_frames
 from tetrisbot.config import ASSETS_DIR
@@ -35,6 +45,7 @@ log = logging.getLogger(__name__)
 
 AUTOCOMPLETE_LIMIT = 25  # the most suggestions Discord shows
 BREED_LOOKUP_TIMEOUT = 2  # seconds; Discord wants a reply within 3
+CATFACT_COOLDOWN = 90  # seconds between uses of /catfact, per person
 LOOKUP_COOLDOWN = 30  # seconds between uses of /catinventory and /catalog, per person
 
 
@@ -51,6 +62,14 @@ def save_with_footer(inventory: Inventory, user_id: int, save: Callable[[], int]
     return collection_footer(count, new_rank if climbed else None, total=inventory.different_count(user_id))
 
 
+def catfact_cooldown(interaction: discord.Interaction) -> app_commands.Cooldown | None:
+    """The wait between uses of /catfact. There's none for someone who can't afford it, so they can get points and retry."""
+    inventory, today = interaction.client.inventory, cat_day(interaction.created_at)
+    cost = catfact_cost(inventory.catfacts_today(interaction.user.id, today))
+    points = inventory.wallet(interaction.user.id, today).points
+    return app_commands.Cooldown(1, CATFACT_COOLDOWN) if points >= cost else None
+
+
 class Cats(commands.Cog):
     """Cat facts and everyone's cat collections."""
 
@@ -61,8 +80,9 @@ class Cats(commands.Cog):
         self.assets_dir = assets_dir
         self.roll = roll
 
-    @app_commands.command(name="catfact", description="Sends a message with a random cat breed in the bot channel. :D")
-    @app_commands.checks.cooldown(1, 90)
+    @app_commands.command(name="catfact", description=f"Sends a random cat in the bot channel. Costs {CATFACT_COST} points, "
+                                                      f"more after {CATFACT_DOUBLES_EVERY} in a day. :D")
+    @app_commands.checks.dynamic_cooldown(catfact_cooldown)
     async def catfact(self, interaction: discord.Interaction) -> None:
         """Sends a message with a random cat breed in the bot channel.
 
@@ -74,33 +94,50 @@ class Cats(commands.Cog):
         if not in_bot_channel(interaction):
             await interaction.response.send_message(WRONG_CHANNEL, ephemeral=True)
             return
+        now = interaction.created_at
+        paid = self.inventory.pay_for_catfact(interaction.user.id, cat_day(now))
+        if paid is None:
+            cost = catfact_cost(self.inventory.catfacts_today(interaction.user.id, cat_day(now)))
+            points = self.inventory.wallet(interaction.user.id, cat_day(now)).points
+            wait = f", or wait until it's back to {CATFACT_COST} in {wait_until(next_cat_day(now), now)}"
+            await interaction.response.send_message(
+                f"🚫 /catfact costs **{cost:,}** points and you have **{points:,}**. "
+                f"Get more with /meow, /dailycatpoints or /sellcats{wait if cost > CATFACT_COST else ''}.", ephemeral=True)
+            return
         await interaction.response.defer()  # TheCatAPI can take a moment
-        await self.send_random_cat(interaction, self.daily_streak(interaction))
+        await self.send_random_cat(interaction, paid)
         if is_christmas(interaction.created_at):
             await self.give_christmas_cat(interaction)
 
-    def daily_streak(self, interaction: discord.Interaction) -> str | None:
-        """Give the points for someone's first /catfact of the day. Returns what to tell them, or None if it's not the first."""
-        streak = self.inventory.check_in(interaction.user.id, cat_day(interaction.created_at))
-        return None if streak is None else f"Day {streak}: **+{streak_points(streak)} points** to spend in /catshop"
+    async def send_random_cat(self, interaction: discord.Interaction, paid: int) -> None:
+        """Roll a cat for /catfact, save it and show it. If there's no cat, they get back the points they paid."""
+        now = interaction.created_at
 
-    async def send_random_cat(self, interaction: discord.Interaction, streak: str | None = None) -> None:
-        """Roll a cat for /catfact, save it and show it, with their daily streak if there's one to show."""
-        def add_streak(embed: discord.Embed) -> discord.Embed:
-            return embed.add_field(name="🔥 Daily streak:", value=streak, inline=False) if streak else embed
-
-        def add_points(embed: discord.Embed) -> discord.Embed:
-            """Show the streak, and any bonus for how many times they've used /catfact now that this cat is saved."""
-            bonuses = self.inventory.claim_catfact_bonuses(interaction.user.id)
-            add_streak(embed)
+        def add_points(embed: discord.Embed, tier: str) -> discord.Embed:
+            """Give the points every /catfact earns, more for rarer tiers, and show them with their new total
+            and any bonus for how many times they've used it, now that this cat is saved. Also says if the price went up."""
+            points = random.randint(*CATFACT_POINTS[tier])
+            self.inventory.give_points(interaction.user.id, points)
+            bonuses = self.inventory.claim_catfact_bonuses(interaction.user.id)  # before the total, so it counts them
+            total = self.inventory.wallet(interaction.user.id, cat_day(now)).points
+            add_points_field(embed, points, total)
             if bonuses:
                 log.info("%s (%s) got a /catfact bonus: %s", interaction.user.display_name, interaction.user.id,
                          ", ".join(f"{points} points for {uses} uses" for uses, points in bonuses))
                 embed.add_field(name="/catfact bonus:", inline=False, value="\n".join(
                     f"{uses:,} uses: **+{points:,} points**" for uses, points in bonuses))
+            uses = self.inventory.catfact_uses(interaction.user.id)
+            for new_tier in (new_tier for new_tier, needed in TIER_USES_NEEDED.items() if uses == needed):
+                embed.add_field(name=f"🔓 {new_tier.capitalize()} cats unlocked!", inline=False,
+                                value=f"You've used /catfact {uses:,} times, so you can get them from now on.")
+            used = self.inventory.catfacts_today(interaction.user.id, cat_day(now))
+            if used % CATFACT_DOUBLES_EVERY == 0:
+                embed.add_field(name=f"💸 That's {used} /catfacts today!", inline=False, value=(
+                    f"The next ones cost **{catfact_cost(used):,} points** each. "
+                    f"It's back to {CATFACT_COST} in {wait_until(next_cat_day(now), now)}."))
             return embed
 
-        custom_cat = self.roll()
+        custom_cat = unlocked(self.roll(), self.inventory.catfact_uses(interaction.user.id))
         if custom_cat:
             try:
                 embed, image = custom_cat_embed(custom_cat, self.assets_dir)
@@ -112,19 +149,20 @@ class Cats(commands.Cog):
                 embed.set_footer(text=self.record_catch(
                     interaction.user.id, custom_cat["name"], custom_cat["tier"]))
                 await self.spin(interaction, custom_cat["name"], custom_cat["tier"])
-                await interaction.edit_original_response(embed=add_points(embed), attachments=[image])
+                await interaction.edit_original_response(embed=add_points(embed, custom_cat["tier"]), attachments=[image])
                 return
 
         try:
             cat = await self.cat_api.random_cat()
         except CatAPIError as err:
-            await interaction.followup.send(f"Sorry, I wasn't able to fetch a cat: {err} :(",
-                                            embed=add_streak(discord.Embed()) if streak else None)
+            self.inventory.refund_catfact(interaction.user.id, cat_day(now), paid)
+            await interaction.followup.send(f"Sorry, I wasn't able to fetch a cat: {err} :( "
+                                            f"You got your {paid:,} points back.")
             return
         embed = breed_cat_embed(cat.breed, cat.image_url, cat.fact)
         embed.set_footer(text=self.record_catch(interaction.user.id, cat.breed, "common"))
         await self.spin(interaction, cat.breed, "common")
-        await interaction.edit_original_response(embed=add_points(embed))
+        await interaction.edit_original_response(embed=add_points(embed, "common"))
 
     async def spin(self, interaction: discord.Interaction, name: str, tier: str) -> None:
         """Show cats going by, at their real /catfact odds, before revealing the one they got.
@@ -137,9 +175,10 @@ class Cats(commands.Cog):
             breeds = None
         commons = sorted(breeds) if breeds else [HIDDEN_CAT_TEXT]
         owned = {cat.name for cat in self.inventory.collection(interaction.user.id)}
+        uses = self.inventory.catfact_uses(interaction.user.id)
 
         def passing_cat() -> str:
-            cat = roll_custom_cat()
+            cat = unlocked(roll_custom_cat(), uses)
             if cat is None:
                 return f"{tier_emoji('common')} {random.choice(commons)}"
             return f"{tier_emoji(cat['tier'])} {shown_name(cat, owned)}"
@@ -165,6 +204,10 @@ class Cats(commands.Cog):
         await interaction.followup.send(f"🎁 Merry Christmas {interaction.user.mention}! You got a free cat!",
                                         embed=embed, file=image)
 
+    def found_by(self, user: discord.abc.User) -> set[str]:
+        """The names of every cat someone has."""
+        return {cat.name for cat in self.inventory.collection(user.id)}
+
     def record_catch(self, user_id: int, cat_name: str, tier: str) -> str:
         """Save a /catfact cat and return its footer, which says if it moved them up the leaderboard."""
         return save_with_footer(self.inventory, user_id, lambda: self.inventory.record(user_id, cat_name, tier))
@@ -189,7 +232,8 @@ class Cats(commands.Cog):
         if not cats:
             await interaction.response.send_message(f"{target_user.display_name} hasn't found any cats yet. Try /catfact!")
             return
-        await interaction.response.send_message(embed=inventory_embed(target_user.display_name, cats))
+        await interaction.response.send_message(embed=inventory_embed(
+            target_user.display_name, cats, self.found_by(interaction.user)))
 
     @app_commands.command(name="inspectcat", description="Shows the picture of a cat from your collection.")
     async def inspect_cat(self, interaction: discord.Interaction, cat: str) -> None:
@@ -266,18 +310,20 @@ class Cats(commands.Cog):
 
     @app_commands.command(name="catalog", description="Shows every cat and which ones someone has found.")
     @app_commands.checks.cooldown(1, LOOKUP_COOLDOWN)
-    async def catalog(self, interaction: discord.Interaction, user: discord.Member | None = None,
-                      only_missing: bool = False) -> None:
+    async def catalog(self, interaction: discord.Interaction, only_missing: bool,
+                      user: discord.Member | None = None, page: app_commands.Range[int, 1, None] = 1) -> None:
         """Lists every findable custom cat and breed, marked found or not.
 
         Parameters
         -----------
         interaction: discord.Interaction
             the slash command Discord interaction that initiates the function.
+        only_missing: bool
+            True lists only the cats they haven't found yet. False lists every cat.
         user: discord.Member | None
             whose catalog to show. If not set, shows the caller's own.
-        only_missing: bool
-            only list the cats they haven't found yet.
+        page: int
+            which page to show, if there are too many cats for one message. If not set, shows the first.
         """
         if not in_bot_channel(interaction):
             await interaction.response.send_message(WRONG_CHANNEL, ephemeral=True)
@@ -285,12 +331,16 @@ class Cats(commands.Cog):
         target_user = user or interaction.user
         # TheCatAPI's breed list can take a moment the first time
         await interaction.response.defer()
-        owned = {cat.name for cat in self.inventory.collection(target_user.id)}
-        embed = catalog_embed(target_user.display_name, owned, await self.cat_api.catchable_breeds(), only_missing)
+        embed = catalog_embed(target_user.display_name, self.found_by(target_user), await self.cat_api.catchable_breeds(),
+                              only_missing, self.found_by(interaction.user), self.inventory.catfact_uses(target_user.id))
         if only_missing and not embed.fields:
             await interaction.followup.send(f"{target_user.display_name} has found every cat! 🎉")
             return
-        await interaction.followup.send(embed=embed)
+        pages = catalog_pages(embed, only_missing)
+        if page > len(pages):
+            await interaction.followup.send(f"This catalog only has {len(pages)} page{'s' if len(pages) != 1 else ''}.")
+            return
+        await interaction.followup.send(embed=pages[page - 1])
 
     @app_commands.command(name="catleaderboard", description="Shows who has found the most different cats.")
     async def leaderboard(self, interaction: discord.Interaction,

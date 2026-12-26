@@ -7,8 +7,18 @@ from pathlib import Path
 from typing import NamedTuple
 
 from tetrisbot.cats.auction import LAST_CALL, Auction
-from tetrisbot.cats.points import CATFACT_BONUSES, streak_points
+from tetrisbot.cats.points import (
+    CATFACT_BONUSES,
+    MEOW_COOLDOWN,
+    MEOW_POINTS,
+    MEOWS_PER_DAY,
+    cat_day,
+    catfact_cost,
+    next_cat_day,
+    streak_points,
+)
 from tetrisbot.cats.rolls import cat_rarity
+from tetrisbot.config import TETRISBOT_USER_ID
 
 
 class FoundCat(NamedTuple):
@@ -42,7 +52,7 @@ class CantBuy(Exception):
 
 
 class CantUndo(Exception):
-    """A sale was already undone, or the points it paid have been spent."""
+    """A sale was already undone, or the points it paid have been spent. Or a purchase was, or its cat is gone."""
 
 
 class AlreadyAuctioning(Exception):
@@ -61,10 +71,25 @@ class Sale(NamedTuple):
     points: int
 
 
+class Purchase(NamedTuple):
+    """One cat bought in /catshop that can still be undone."""
+    id: int
+    bought_at: datetime
+    cat_name: str
+    price: int
+
+
 class Wallet(NamedTuple):
-    """Someone's points and how many days in a row they've used /catfact."""
+    """Someone's points and how many days in a row they've used /dailycatpoints."""
     points: int
     streak: int
+
+
+class Meow(NamedTuple):
+    """How someone's /meow went."""
+    worked: bool       # False, with no points, if they've used them all today or have to wait
+    uses: int          # how many times they've used it today
+    next_at: datetime  # when they can use it next
 
 
 class LeaderboardEntry(NamedTuple):
@@ -106,9 +131,26 @@ class Inventory:
                 user_id  INTEGER PRIMARY KEY,
                 points   INTEGER NOT NULL DEFAULT 0,
                 streak   INTEGER NOT NULL DEFAULT 0,
-                last_day TEXT  -- the last day they used /catfact, for the streak
+                last_day TEXT  -- the last day they got their daily points, for the streak
             )
         """)
+        self._db.execute("""
+            CREATE TABLE IF NOT EXISTS catfact_days (
+                user_id INTEGER PRIMARY KEY,
+                day     TEXT    NOT NULL,  -- the last day they used /catfact
+                uses    INTEGER NOT NULL   -- how many times they paid for it that day, which decides the price
+            )
+        """)
+        self._db.execute("""
+            CREATE TABLE IF NOT EXISTS meows (
+                user_id INTEGER PRIMARY KEY,
+                day     TEXT    NOT NULL,  -- the last day they used /meow
+                uses    INTEGER NOT NULL,  -- how many times they used it that day
+                last_at TEXT               -- when they last used it, for the wait between them
+            )
+        """)
+        if "last_at" not in {column[1] for column in self._db.execute("PRAGMA table_info(meows)")}:
+            self._db.execute("ALTER TABLE meows ADD COLUMN last_at TEXT")  # /meow didn't have a wait at first
         self._db.execute("""
             CREATE TABLE IF NOT EXISTS sales (
                 id      INTEGER PRIMARY KEY,
@@ -117,6 +159,16 @@ class Inventory:
                 cats    TEXT    NOT NULL,  -- JSON: cat -> [tier, how many]
                 points  INTEGER NOT NULL,
                 undone  INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        self._db.execute("""
+            CREATE TABLE IF NOT EXISTS purchases (
+                id        INTEGER PRIMARY KEY,
+                user_id   INTEGER NOT NULL,
+                bought_at TEXT    NOT NULL,
+                cat_name  TEXT    NOT NULL,
+                price     INTEGER NOT NULL,
+                undone    INTEGER NOT NULL DEFAULT 0
             )
         """)
         self._db.execute("""
@@ -180,6 +232,17 @@ class Inventory:
                 self._db.execute("INSERT INTO catfact_uses (user_id, uses) VALUES (?, 1) "
                                  "ON CONFLICT (user_id) DO UPDATE SET uses = uses + 1", (user_id,))
             return self._add(user_id, cat_name, tier)
+
+    def give_missing(self, user_id: int, cats: Mapping[str, str]) -> list[str]:
+        """Give someone one of each cat they don't have yet and return those cats' names. `cats` is name -> tier.
+
+        These don't count as /catfact uses.
+        """
+        with self._db:
+            missing = [name for name in cats if not self.has(user_id, name)]
+            for name in missing:
+                self._add(user_id, name, cats[name])
+        return missing
 
     def trade_up(self, user_id: int, spent: Mapping[str, int], cat_name: str, tier: str) -> int:
         """Swap some of a user's spare cats for a new one and return how many of the new cat they now have.
@@ -358,16 +421,81 @@ class Inventory:
         return auction
 
     def buy(self, user_id: int, cat_name: str, tier: str, price: int) -> int:
-        """Spend points on a cat they don't have yet, or raise CantBuy and change nothing. Returns 1, their count of it."""
+        """Spend points on a cat they don't have yet, or raise CantBuy and change nothing. Returns 1, their count of it.
+
+        The purchase is saved, so /undopurchase can reverse it.
+        """
         with self._db:
             paid = self._db.execute("UPDATE wallets SET points = points - ? WHERE user_id = ? AND points >= ?",
                                     (price, user_id, price))
             if paid.rowcount == 0 or self.has(user_id, cat_name):
                 raise CantBuy(cat_name)
+            self._db.execute("INSERT INTO purchases (user_id, bought_at, cat_name, price) VALUES (?, ?, ?, ?)",
+                             (user_id, datetime.now(timezone.utc).isoformat(), cat_name, price))
             return self._add(user_id, cat_name, tier)
 
+    def purchases(self, user_id: int, limit: int) -> list[Purchase]:
+        """A user's newest shop purchases that haven't been undone, newest first."""
+        rows = self._db.execute("SELECT id, bought_at, cat_name, price FROM purchases WHERE user_id = ? AND NOT undone "
+                                "ORDER BY id DESC LIMIT ?", (user_id, limit)).fetchall()
+        return [Purchase(purchase_id, datetime.fromisoformat(bought_at), cat_name, price)
+                for purchase_id, bought_at, cat_name, price in rows]
+
+    def undo_purchase(self, purchase_id: int) -> tuple[Purchase, int]:
+        """Take back a bought cat and return its price. Returns the purchase and the points they have now.
+
+        Raises CantUndo and changes nothing if it was already undone, or if they don't have the cat anymore:
+        otherwise someone could trade a shop cat away and still get their points back.
+        """
+        with self._db:
+            row = self._db.execute("UPDATE purchases SET undone = 1 WHERE id = ? AND NOT undone "
+                                   "RETURNING user_id, bought_at, cat_name, price", (purchase_id,)).fetchone()
+            if row is None:
+                raise CantUndo(purchase_id)
+            user_id, bought_at, cat_name, price = row
+            try:
+                self._take(user_id, {cat_name: 1})
+            except MissingCat as err:
+                raise CantUndo(purchase_id) from err
+            self._add_points(user_id, price)
+            (points,) = self._db.execute("SELECT points FROM wallets WHERE user_id = ?", (user_id,)).fetchone()
+        return Purchase(purchase_id, datetime.fromisoformat(bought_at), cat_name, price), points
+
+    def give_points(self, user_id: int, points: int) -> None:
+        """Add points to a user's wallet."""
+        with self._db:
+            self._add_points(user_id, points)
+
+    def catfacts_today(self, user_id: int, today: date) -> int:
+        """How many times a user has paid for /catfact today."""
+        row = self._db.execute("SELECT uses FROM catfact_days WHERE user_id = ? AND day = ?",
+                               (user_id, today.isoformat())).fetchone()
+        return row[0] if row else 0
+
+    def pay_for_catfact(self, user_id: int, today: date) -> int | None:
+        """Take what a user's next /catfact costs and count it towards today, which can raise the price.
+
+        Returns what they paid, or None (and takes nothing) if they don't have enough.
+        """
+        used = self.catfacts_today(user_id, today)
+        cost = catfact_cost(used)
+        with self._db:
+            if not self._db.execute("UPDATE wallets SET points = points - ? WHERE user_id = ? AND points >= ?",
+                                    (cost, user_id, cost)).rowcount:
+                return None
+            self._db.execute("INSERT OR REPLACE INTO catfact_days (user_id, day, uses) VALUES (?, ?, ?)",
+                             (user_id, today.isoformat(), used + 1))
+        return cost
+
+    def refund_catfact(self, user_id: int, today: date, paid: int) -> None:
+        """Give back what a user paid for a /catfact that had no cat to show, and don't count it towards today."""
+        with self._db:
+            self._add_points(user_id, paid)
+            self._db.execute("UPDATE catfact_days SET uses = uses - 1 WHERE user_id = ? AND day = ?",
+                             (user_id, today.isoformat()))
+
     def check_in(self, user_id: int, today: date) -> int | None:
-        """Count today towards a user's /catfact streak and add its points.
+        """Count today towards a user's /dailycatpoints streak and add its points.
 
         Returns how many days in a row it's been, or None if today already counted.
         """
@@ -382,6 +510,26 @@ class Inventory:
                              (streak, today.isoformat(), user_id))
         return streak
 
+    def meow(self, user_id: int, now: datetime) -> Meow:
+        """Use one of a user's /meows for today and add its points, unless they've used them all or have to wait."""
+        today = cat_day(now).isoformat()
+        with self._db:
+            row = self._db.execute("SELECT day, uses, last_at FROM meows WHERE user_id = ?", (user_id,)).fetchone()
+            day, uses, last_at = row or (today, 0, None)
+            if day != today:
+                uses = 0
+            next_at = datetime.fromisoformat(last_at) + MEOW_COOLDOWN if last_at else now
+            worked = uses < MEOWS_PER_DAY and next_at <= now
+            if worked:
+                uses += 1
+                next_at = now + MEOW_COOLDOWN
+                self._db.execute("INSERT OR REPLACE INTO meows (user_id, day, uses, last_at) VALUES (?, ?, ?, ?)",
+                                 (user_id, today, uses, now.isoformat()))
+                self._add_points(user_id, MEOW_POINTS)
+        if uses >= MEOWS_PER_DAY:
+            next_at = max(next_at, next_cat_day(now))
+        return Meow(worked, uses, next_at)
+
     def wallet(self, user_id: int, today: date) -> Wallet:
         """A user's points and current streak (0 if they missed a day)."""
         row = self._db.execute("SELECT points, streak, last_day FROM wallets WHERE user_id = ?", (user_id,)).fetchone()
@@ -390,9 +538,9 @@ class Inventory:
         return Wallet(points, streak if kept else 0)
 
     def points_leaderboard(self) -> list[tuple[int, int]]:
-        """Everyone with points as (user ID, points), most points first."""
+        """Everyone with points as (user ID, points), most points first. Balances below zero rank last."""
         return self._db.execute(
-            "SELECT user_id, points FROM wallets WHERE points > 0 ORDER BY points DESC, user_id").fetchall()
+            "SELECT user_id, points FROM wallets WHERE points != 0 ORDER BY points DESC, user_id").fetchall()
 
     def catfact_uses(self, user_id: int) -> int:
         """How many cats a user has caught with /catfact."""
@@ -459,6 +607,8 @@ class Inventory:
         Repeats don't count, and special cats (given, not rolled) only count as different cats.
         "Got there" is when they found their newest different cat, so if two people have every cat,
         the one who completed the collection first ranks higher.
+
+        The bot itself is left out, because it's given every cat (see TetrisBot.give_itself_every_cat).
         """
         rows = self._db.execute("""
             SELECT user_id,
@@ -470,10 +620,11 @@ class Inventory:
                    SUM(tier = 'rare') AS rare,
                    SUM(tier = 'uncommon') AS uncommon
             FROM found_cats
+            WHERE user_id != ?
             GROUP BY user_id
             ORDER BY COUNT(*) DESC, legendary DESC, epic DESC, rare DESC, uncommon DESC,
                      MAX(first_found), user_id  -- timestamps are all UTC ISO text, so they sort by time
-        """).fetchall()
+        """, (TETRISBOT_USER_ID,)).fetchall()
         return [LeaderboardEntry(*row) for row in rows]
 
     def rank(self, user_id: int) -> int | None:

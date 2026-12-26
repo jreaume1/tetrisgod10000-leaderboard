@@ -23,14 +23,18 @@ CAT_API_URL = "https://api.thecatapi.com/v1"
 # Text channels where the cat commands work
 BOT_CHANNELS: frozenset[str] = frozenset({"cat-fact", "bot-test"})
 STATS_CHANNEL = "bot-test"
+TIP_CHANNEL = "cat-fact"  # after an update that changes a command, players are told here to refresh Discord
 # The bot posts its log here (make it visible to mods only)
 LOG_CHANNEL = "bot-logs"
 # Pinged in #bot-logs when something is logged at ERROR or above
 LOG_PING_ROLE_ID = 1581891372485709824  # Developer
 
 TGOD_DISCORD_USER_ID = 382422166773170177
+# The bot's own account. It has every cat, so it's left off /catleaderboard
+TETRISBOT_USER_ID = 1581384111573176332
 
-# Roles that can use /givecat and /undosale (server admins can too)
+# Roles that can use /givecat, /givecatpoints, /undosale and /undopurchase, and see someone else's /catpoints
+# (server admins can too)
 GIVE_CAT_ROLES: dict[str, int] = {
     "Pingus": 1431048296516030616,
     "Pingus HR": 1433233614887456899,

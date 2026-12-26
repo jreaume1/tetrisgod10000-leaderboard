@@ -15,13 +15,14 @@ from tetrisbot.cats.rolls import (
 )
 
 
-def test_tier_totals_match_cs2_odds():
+def test_tier_odds_are_a_little_better_than_cs2():
     totals = Counter()
     for cat, chance in CAT_CHANCES:
         totals[cat["tier"]] += chance
     for tier, chance in TIER_CHANCE.items():
         assert isclose(totals[tier], chance), tier
-    assert isclose(sum(totals.values()), 0.2008)  # about 1 in 5 rolls is a famous cat, like CS2's non-blue rate
+    cs2 = {"uncommon": 0.1598, "rare": 0.032, "epic": 0.0064, "legendary": 0.0026}
+    assert all(1.05 < totals[tier] / chance < 1.2 for tier, chance in cs2.items()), totals
 
 
 def test_weights_split_a_tier(sample_cats):

@@ -9,14 +9,26 @@ from pathlib import Path
 from typing import Any
 
 MAX_NAME_LENGTH = 100  # Discord's limit for a menu option
+
+# What "category" can be in the file -> what /catshop calls it. "Famous meme", since players already know the cats
+# from /catfact as "famous cats"
+CATEGORIES: dict[str, str] = {
+    "video game": "🎮 Video game cats",
+    "exploding":  "💥 Exploding cats",
+    "famous":     "⭐ Famous meme cats",
+    "silly":      "🤪 Silly cats",
+    "dog":        "🐶 Dogs",
+}
+
 REQUIRED: dict[str, tuple[type, str]] = {
     "name": (str, "text"),
     "title": (str, "text"),
     "photo": (str, "text"),
+    "category": (str, "text"),
     "price": (int, "a whole number"),
     "facts": (list, "a list of texts"),
 }
-OPTIONAL: dict[str, tuple[type, str]] = {"uses_needed": (int, "a whole number")}
+OPTIONAL: dict[str, tuple[type, str]] = {"uses_needed": (int, "a whole number"), "cats_needed": (int, "a whole number")}
 
 
 def entry_problem(entry: Any, taken: set[str]) -> str | None:
@@ -40,8 +52,10 @@ def entry_problem(entry: Any, taken: set[str]) -> str | None:
         return "has the same name as another cat"
     if " " in entry["photo"]:
         return "has a space in its photo's file name, which Discord doesn't show properly"
-    if entry["price"] <= 0 or entry.get("uses_needed", 0) < 0:
-        return "needs a price above 0 and can't need fewer than 0 uses"
+    if entry["category"] not in CATEGORIES:
+        return f"has a category that isn't one of: {', '.join(CATEGORIES)}"
+    if entry["price"] <= 0 or entry.get("uses_needed", 0) < 0 or entry.get("cats_needed", 0) < 0:
+        return "needs a price above 0 and can't need fewer than 0 uses or cats"
     if not entry["facts"] or not all(isinstance(fact, str) and fact.strip() for fact in entry["facts"]):
         return "needs at least one fact, and every fact has to be text"
     return None

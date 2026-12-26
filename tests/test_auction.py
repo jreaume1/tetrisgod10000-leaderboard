@@ -16,10 +16,10 @@ NOW = datetime(2026, 12, 25, 12, tzinfo=timezone.utc)
 @pytest.fixture
 def inventory():
     inv = Inventory(":memory:")
-    for name, tier in [("Shrimp", "rare"), ("Bombay", "common"), ("Bombay", "common"), ("Beta Cat", "special"),
-                       ("Auction Cat", "special")]:  # so starting an auction doesn't also give them one
+    for name, tier in [("Shrimp", "rare"), ("Bombay", "common"), ("Bombay", "common"), ("Beta Cat", "special")]:
         inv.record(1, name, tier)
     for user_id in (1, 2, 3):
+        inv.record(user_id, "Auction Cat", "special")  # so starting or bidding doesn't also give them one
         inv.sell(user_id, {}, 1000)
     yield inv
     inv.close()

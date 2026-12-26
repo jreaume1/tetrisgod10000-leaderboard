@@ -12,6 +12,7 @@ from tetrisbot.cats.catalog import CUSTOM_CATS, SHOP_PROBLEMS
 from tetrisbot.cats.catapi import CatAPI
 from tetrisbot.cats.inventory import Inventory
 from tetrisbot.cats.rolls import missing_photos
+from tetrisbot.checks import mods_only
 from tetrisbot.commands.auction import Auctions
 from tetrisbot.commands.cats import Cats
 from tetrisbot.commands.fun import Fun
@@ -19,14 +20,20 @@ from tetrisbot.commands.shop import Shop
 from tetrisbot.commands.stats import Stats
 from tetrisbot.commands.trade import Trades
 from tetrisbot.commands.tradeup import TradeUps
+from tetrisbot.commands.undopurchase import UndoPurchases
 from tetrisbot.commands.undosale import UndoSales
-from tetrisbot.config import ASSETS_DIR, GIVE_CAT_ROLES, INVENTORY_DB_PATH, Secrets
+from tetrisbot.config import ASSETS_DIR, INVENTORY_DB_PATH, TETRISBOT_USER_ID, TIP_CHANNEL, Secrets
 from tetrisbot.logchannel import ALERT, ChannelLogHandler
 
 log = logging.getLogger(__name__)
 
 # Commands only the GIVE_CAT_ROLES can use, and what to tell everyone else they can't do
-MOD_COMMANDS = {"givecat": "give away cats", "undosale": "undo sales"}
+MOD_COMMANDS = {"givecat": "give away cats", "givecatpoints": "give away cat points", "undosale": "undo sales",
+                "undopurchase": "undo purchases"}
+
+# Discord shows its own "This command is outdated" message without telling the bot, so this goes up when it can happen
+OUTDATED_TIP = ("🔄 **The bot was just updated!** If Discord says a command is outdated, press **Ctrl + R** on a computer, "
+                "or fully close and reopen the app on your phone.")
 
 # Signals that stop the bot; SIGHUP doesn't exist on Windows
 STOP_SIGNALS = tuple(getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name))
@@ -56,6 +63,7 @@ class TetrisBot(commands.Bot):
         self.log_handler = log_handler
         self._log_task: asyncio.Task | None = None
         self._times_ready = 0
+        self._changed_commands: list[str] = []  # the ones this update changed or removed
         self._shutting_down = False
         self._close_task: asyncio.Task | None = None
 
@@ -90,6 +98,7 @@ class TetrisBot(commands.Bot):
         await self.add_cog(Trades(self.inventory))
         await self.add_cog(Auctions(self, self.inventory))
         await self.add_cog(UndoSales(self.inventory))
+        await self.add_cog(UndoPurchases(self.inventory))
 
     async def setup_hook(self) -> None:
         """Runs once after logging in: add the commands and make them available in Discord."""
@@ -105,10 +114,43 @@ class TetrisBot(commands.Bot):
             log.error(problem)  # an error, so it pings the developers
         await self.add_command_groups()
         try:
+            before = await self.command_versions()
             await self.tree.sync()
+            now = await self.command_versions()
+            self._changed_commands = [name for name, version in before.items() if now.get(name) != version]
         except discord.HTTPException:
             # Keep running: Discord still has the commands from the last successful sync
             log.exception("Couldn't sync slash commands with Discord")
+        await self.give_itself_every_cat()
+
+    async def command_versions(self) -> dict[str, str]:
+        """The slash commands Discord has, with their versions. Discord only gives a command a new one when it changes."""
+        return {command["name"]: command["version"] for command in await self.http.get_global_commands(self.application_id)}
+
+    async def post_refresh_tip(self) -> None:
+        """Tell players how to refresh Discord, because it calls the commands that changed outdated until they do."""
+        for channel in self.get_all_channels():
+            if not isinstance(channel, discord.TextChannel) or channel.name != TIP_CHANNEL:
+                continue
+            try:
+                async for message in channel.history(limit=200):
+                    if message.author == self.user and message.content == OUTDATED_TIP:
+                        await message.delete()  # the last update's, so there's only ever one
+                await channel.send(OUTDATED_TIP)
+            except discord.HTTPException:
+                log.warning("Couldn't post the tip about refreshing Discord", exc_info=True)
+
+    async def give_itself_every_cat(self) -> None:
+        """Give the bot's own account every cat it doesn't have yet: famous, special, shop and every breed.
+
+        Runs at every start, so it also gets newly added cats. It isn't ranked on /catleaderboard.
+        """
+        breeds = await self.cat_api.catchable_breeds()
+        if breeds is None:
+            log.warning("Couldn't get the breed list, so the bot gets any new breeds the next time it starts")
+        cats = dict.fromkeys(sorted(breeds or ()), "common") | {cat["name"]: cat["tier"] for cat in CUSTOM_CATS}
+        if given := self.inventory.give_missing(TETRISBOT_USER_ID, cats):
+            log.info("Gave the bot %s cat%s it didn't have", len(given), "s" if len(given) != 1 else "")
 
     async def on_ready(self) -> None:
         """Once connected, log who the bot is logged in as and alert that it's up; alert again on a new session."""
@@ -117,6 +159,9 @@ class TetrisBot(commands.Bot):
         if self._times_ready == 1:
             log.info("Logged in as %s (ID: %s)", self.user, self.user.id)
             log.warning("✅ Tetrisbot10000 is connected and ready", extra=ALERT)
+            if self._changed_commands:
+                log.info("This update changed /%s", ", /".join(self._changed_commands))
+                await self.post_refresh_tip()
         else:
             log.warning("🔌 Tetrisbot10000 reconnected to Discord with a new session", extra=ALERT)
 
@@ -139,9 +184,7 @@ class TetrisBot(commands.Bot):
                 f"{seconds} second{'s' if seconds != 1 else ''}.", ephemeral=True)
             return
         if isinstance(error, app_commands.CheckFailure) and interaction.command and interaction.command.name in MOD_COMMANDS:
-            *others, last = GIVE_CAT_ROLES
-            await interaction.response.send_message(
-                f"🚫 Only the {', '.join(others)} and {last} roles can {MOD_COMMANDS[interaction.command.name]}.", ephemeral=True)
+            await interaction.response.send_message(mods_only(MOD_COMMANDS[interaction.command.name]), ephemeral=True)
             return
         await app_commands.CommandTree.on_error(self.tree, interaction, error)
 

@@ -4,7 +4,7 @@ import random
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from tetrisbot.cats.catalog import CUSTOM_CATS, TIER_CHANCE, CustomCat
+from tetrisbot.cats.catalog import CUSTOM_CATS, TIER_CHANCE, TIER_USES_NEEDED, CustomCat
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +43,11 @@ def roll_custom_cat(rng: random.Random | None = None) -> CustomCat | None:
             return cat
         roll -= chance
     return None
+
+
+def unlocked(cat: CustomCat | None, uses: int) -> CustomCat | None:
+    """The cat someone rolled, or None (a normal cat) if they haven't used /catfact enough times to get its tier."""
+    return cat if cat and uses >= TIER_USES_NEEDED.get(cat["tier"], 0) else None
 
 
 def cat_rarity(name: str, tier: str) -> float:

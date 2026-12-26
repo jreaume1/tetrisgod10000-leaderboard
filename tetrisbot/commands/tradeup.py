@@ -118,7 +118,7 @@ class TradeUpPanel(AmountPanel):
         except discord.HTTPException:
             log.warning("Couldn't show the trade-up spin", exc_info=True)
         embed.set_footer(text=footer)
-        await interaction.followup.send(f"⬆️ {self.user.mention} traded up {cost} {tier} cats!", embed=embed, file=image)
+        await interaction.channel.send(f"⬆️ {self.user.mention} traded up {cost} {tier} cats!", embed=embed, file=image)
 
     async def spin(self, interaction: discord.Interaction, tier: str, won: CustomCat, owned: set[str]) -> None:
         """Show cats going by, like opening a CS2 case, and stop on the one they got."""

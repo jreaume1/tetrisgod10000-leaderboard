@@ -26,16 +26,19 @@ TIERS: dict[str, tuple[str, discord.Color]] = {
 TIER_ORDER: list[str] = ["special", "shop", "legendary",
                          "epic", "rare", "uncommon", "common"]
 
-# Odds of a /catfact landing in each tier, the same as CS2 case odds
-# (Restricted, Classified, Covert, Rare Special Item). Everything else (~79.9%) is a common breed.
+# Odds of a /catfact landing in each tier, a little better than CS2 case odds (Restricted 15.98%, Classified 3.2%,
+# Covert 0.64%, Rare Special Item 0.26%). Everything else (78.5%) is a common breed.
 # A tier's odds are shared between its cats by their "weight", so adding a cat to a tier
 # makes the other cats in that tier a bit rarer, but never changes the tier's odds.
 TIER_CHANCE: dict[str, float] = {
-    "legendary": 0.0026,
-    "epic":      0.0064,
-    "rare":      0.0320,
-    "uncommon":  0.1598,
+    "legendary": 0.003,
+    "epic":      0.007,
+    "rare":      0.035,
+    "uncommon":  0.17,
 }
+
+# How many times someone has to have used /catfact before they can get a tier. Until then, rolling it gives a normal cat
+TIER_USES_NEEDED: dict[str, int] = {"legendary": 50}
 
 
 # What players see custom cats called ("Famous cats found: 3/11"). The code keeps calling them custom cats.
@@ -54,14 +57,16 @@ class CustomCat(TypedDict):
     weight: NotRequired[float]
     # optional, special cats only: footer shown when /givecat gives this cat
     gift_footer: NotRequired[str]
-    # optional, special cats only: how anyone can get it. /catinventory and /catalog list it even for people without it;
+    # optional, special cats only: how anyone can get it. /catalog lists it even for people without it;
     # leave it out for limited edition cats, which only show for people who have them
     how_to_get: NotRequired[str]
     # optional: /catalog shows "???" instead of the name until the user finds it
     hidden: NotRequired[bool]
-    # shop cats only: the price in points, and how many times someone must have used /catfact to buy it (default 0)
+    # shop cats only: its category in /catshop (see CATEGORIES in shop_cats.py), the price in points, and how many times someone must have used /catfact to buy it (default 0)
+    category: NotRequired[str]
     price: NotRequired[int]
     uses_needed: NotRequired[int]
+    cats_needed: NotRequired[int]
     facts: list[str]
 
 
@@ -89,14 +94,14 @@ CUSTOM_CATS: list[CustomCat] = [
         ],
     },
     {
-        # Given for someone's first /catauction (see commands/gifts.py)
+        # Given for someone's first auction, whether they start it or bid on it (see commands/gifts.py)
         "name": "Auction Cat",
         "tier": "special",
         "title": "Your cat: Auction Cat!",
         "photo": "auction_cat.jpg",
         "credit": "Anne Worner, CC BY-NC-SA 2.0",
-        "gift_footer": "For starting your first auction!",
-        "how_to_get": "start an auction with /catauction",
+        "gift_footer": "For your first auction!",
+        "how_to_get": "start an auction with /catauction, or bid on one",
         "facts": [
             "Auction Cat only raised its paw to wave. It now owns a boat.",
         ],

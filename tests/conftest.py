@@ -57,13 +57,20 @@ class FakeTextChannel(discord.TextChannel):
 @dataclass
 class Sent:
     """One message the bot sent."""
-    how: str  # "send" (first reply), "edit", "followup" or "defer"
+    how: str  # "send" (first reply), "edit", "followup", "defer", or "channel" (a normal message, not a reply)
     content: str | None = None
     embed: discord.Embed | None = None
     file: discord.File | None = None
     ephemeral: bool = False
     allowed_mentions: discord.AllowedMentions | None = None
     view: discord.ui.View | None = None
+    deleted: bool = False
+
+    async def edit(self, *, content=None, embed=None, attachments=()):
+        self.content, self.embed, self.file = content, embed, next(iter(attachments), None)
+
+    async def delete(self):
+        self.deleted = True
 
 
 @dataclass
@@ -102,6 +109,11 @@ class FakeInteraction:
         async def edit_original_response(content=None, *, embed=None, view=None, attachments=()):
             outer.sent.append(Sent("edit", content, embed, next(iter(attachments), None), view=view))
 
+        async def channel_send(content=None, *, embed=None, file=None, allowed_mentions=None):
+            outer.sent.append(Sent("channel", content, embed, file, allowed_mentions=allowed_mentions))
+            return outer.last
+
+        self.channel.send = channel_send
         self.edit_original_response = edit_original_response
         self.response = Response()
         self.followup = Followup()

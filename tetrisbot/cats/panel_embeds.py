@@ -1,14 +1,23 @@
-"""How the /cattradeup, /sellcats, /catshop, /cattrade, /catauction, /catauctionhouse and /undosale messages
-look."""
+"""How the /cattradeup, /sellcats, /catshop, /cattrade, /catauction, /catauctionhouse, /undosale and
+/undopurchase messages look."""
 from collections.abc import Collection, Iterable, Mapping, Sequence
 
 import discord
 
 from tetrisbot.cats.auction import LAST_CALL, Auction
-from tetrisbot.cats.catalog import SHOP_CATS, TIERS, CustomCat
-from tetrisbot.cats.embeds import HIDDEN_CAT_TEXT, split_field
-from tetrisbot.cats.inventory import FoundCat, Sale, Wallet
-from tetrisbot.cats.points import SELL_VALUE, next_bonus, sell_value, streak_points
+from tetrisbot.cats.catalog import TIERS, CustomCat
+from tetrisbot.cats.embeds import HIDDEN_CAT_TEXT, lock_text, split_field
+from tetrisbot.cats.inventory import FoundCat, Purchase, Sale, Wallet
+from tetrisbot.cats.points import (
+    CATFACT_COST,
+    CATFACT_DOUBLES_EVERY,
+    CATFACT_POINTS,
+    MEOW_POINTS,
+    SELL_VALUE,
+    next_bonus,
+    sell_value,
+    streak_points,
+)
 from tetrisbot.cats.rolls import CAT_CHANCES
 from tetrisbot.cats.trade import CatTrade
 from tetrisbot.cats.tradeup import TRADE_UPS, trade_up_odds
@@ -50,9 +59,12 @@ def shown_name(cat: CustomCat, owned: Collection[str]) -> str:
 
 
 def spin_embed(names: Sequence[str], title: str, color: discord.Color) -> discord.Embed:
-    """One frame of a spin: three cats going by, with the marker on the middle one."""
+    """One frame of a spin: three cats going by, with the marker on the middle one.
+
+    The marker only goes after the name: anything before it would push that row out of line with the others.
+    """
     above, middle, below = names
-    return discord.Embed(title=title, description=f"{above}\n**▶ {middle} ◀**\n{below}", color=color)
+    return discord.Embed(title=title, description=f"{above}\n**{middle}** ◀\n{below}", color=color)
 
 
 def cat_list(cats: Mapping[str, int]) -> str:
@@ -69,9 +81,9 @@ def price_range(tier: str) -> str:
     return f"{low:,}" if low == high else f"{low:,} to {high:,}"
 
 
-def wallet_text(wallet: Wallet) -> str:
-    """'You have 1,250 points · 🔥 3-day streak'"""
-    return f"You have **{wallet.points:,}** points" + (f" · 🔥 {wallet.streak}-day streak" if wallet.streak else "")
+def wallet_text(wallet: Wallet, who: str = "You have") -> str:
+    """'You have 1,250 points · 🔥 3-day streak'. For someone else, `who` is like "<@123> has"."""
+    return f"{who} **{wallet.points:,}** point{'s' if wallet.points != 1 else ''}" + (f" · 🔥 {wallet.streak}-day streak" if wallet.streak else "")
 
 
 def sell_embed(tier: str, spares: Mapping[str, Mapping[str, int]], chosen: Mapping[str, int], points: int, wallet: Wallet,
@@ -108,6 +120,21 @@ def undo_sale_embed(name: str, sale: Sale | None, points: int, note: str = "", *
     return embed
 
 
+def undo_purchase_embed(name: str, purchase: Purchase | None, points: int, note: str = "", *, has_cat: bool = True,
+                        any_purchases: bool = True) -> discord.Embed:
+    """The /undopurchase panel: the picked purchase, and what undoing it does. `points` is what the player has now."""
+    if purchase is None:
+        text = "Pick a purchase below." if any_purchases else f"{name} has no purchases to undo."
+    else:
+        text = (f"Bought **{purchase.cat_name}** {discord.utils.format_dt(purchase.bought_at, 'f')} for "
+                f"**{purchase.price:,}** points.\n")
+        text += (f"Undoing it takes the cat back and leaves {name} with **{points + purchase.price:,}** points "
+                 f"(**{points:,}** now)." if has_cat else
+                 f"\n🚫 {name} doesn't have this cat anymore, so this can't be undone. It was traded or auctioned away.")
+    return discord.Embed(title=f"↩️ {name}'s purchases", description=f"{note}\n\n{text}" if note else text,
+                         color=discord.Color.blurple())
+
+
 def sell_review_embed(selling: Mapping[str, int], points: int, emptied: Sequence[str], everything: bool,
                       note: str = "") -> discord.Embed:
     """What they're about to sell, before anything is sold.
@@ -128,26 +155,39 @@ def sell_review_embed(selling: Mapping[str, int], points: int, emptied: Sequence
     return embed
 
 
+def locks(cat: CustomCat, uses: int, cats: int) -> str:
+    """What someone still needs to unlock a shop cat, like ' · 🔒 12/250 catfacts' or ' · 🔒 40/50 cats', or nothing.
+
+    `cats` is how many different cats they have.
+    """
+    return lock_text(uses, cat.get("uses_needed", 0)) + lock_text(cats, cat.get("cats_needed", 0), "cats")
+
+
+def price_text(cat: CustomCat, uses: int, cats: int) -> str:
+    """'800 points', plus what they still need to unlock it."""
+    return f"{cat['price']:,} points{locks(cat, uses, cats)}"
+
+
 def shop_line(cat: CustomCat, owned: Collection[str], uses: int) -> str:
     """One cat on the shop's list."""
     if cat["name"] in owned:
         return f"✅ {cat['name']} (yours)"
-    line = f"**{cat['name']}**: {cat['price']:,} points"
-    if uses < cat.get("uses_needed", 0):
-        line += f"\n🔒 Use /catfact {cat['uses_needed']:,} times to unlock it (you're at {uses:,})"
-    return line
+    return f"**{cat['name']}**: {price_text(cat, uses, len(owned))}"
 
 
-def shop_embed(wallet: Wallet, owned: Collection[str], uses: int, note: str = "") -> discord.Embed:
-    """The /catshop panel: every shop cat, cheapest first."""
-    text = (f"{wallet_text(wallet)}\nGet points by selling duplicates with /sellcats, and from your first /catfact "
-            f"each day (+{streak_points(wallet.streak + 1)} next time).")
+def shop_embed(wallet: Wallet, owned: Collection[str], uses: int, cats: Iterable[CustomCat], heading: str,
+               note: str = "") -> discord.Embed:
+    """The /catshop panel: these shop cats, in this order, under the heading."""
+    text = (f"{wallet_text(wallet)}\nGet points by selling duplicates with /sellcats, from /meow (+{MEOW_POINTS}), "
+            f"and once a day from /dailycatpoints (+{streak_points(wallet.streak + 1)} next time). "
+            f"Each /catfact costs {CATFACT_COST} (double after every {CATFACT_DOUBLES_EVERY} in a day) and gives "
+            f"{CATFACT_POINTS['common'][0]} to {CATFACT_POINTS['legendary'][1]:,} back, more for rarer cats.")
     if bonus := next_bonus(uses):
         text += f"\nNext /catfact bonus: **{bonus[1]:,}** points at {bonus[0]:,} uses (you're at {uses:,})."
     embed = discord.Embed(title="🛒 Cat shop", description=f"{note}\n\n{text}" if note else text, color=TIERS["shop"][1])
-    lines = [shop_line(cat, owned, uses) for cat in SHOP_CATS]
+    lines = [shop_line(cat, owned, uses) for cat in cats]
     for i, chunk in enumerate(split_field(lines or ["The shop is empty right now. Check back soon!"])):
-        embed.add_field(name="You can only get these here:" if i == 0 else "More cats:", value=chunk, inline=False)
+        embed.add_field(name=heading if i == 0 else "More cats:", value=chunk, inline=False)
     return embed
 
 

@@ -173,6 +173,7 @@ class Auctions(commands.Cog):
                 f"<@{before.bidder_id}> you've been outbid on [{auction.cats}]({interaction.message.jump_url})! The top bid "
                 f"is now **{auction.bid:,}** points, and you got your {before.bid:,} back.",
                 allowed_mentions=await pings_for(interaction.guild, before.bidder_id))
+        await give_first_time_cat(interaction, self.inventory, "Auction Cat", user)
 
     async def cancel(self, interaction: discord.Interaction, auction_id: int) -> None:
         """Let the seller call it off, and tell everyone who bid."""

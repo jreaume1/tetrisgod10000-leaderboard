@@ -50,13 +50,29 @@ async def test_first_auction(inventory):
     assert len(gifts(i)) == 1 and inventory.has(1, "Auction Cat")
 
 
+async def test_first_bid(inventory):
+    cog = Auctions(SimpleNamespace(), inventory)
+    inventory.give_points(2, 1000)
+    for expected in ("🎁 <@2> got a special cat for their first auction!", None):  # only the first one gives one
+        await Auctions.cat_auction.callback(cog, FakeInteraction(user=ALICE), "Bombay", 5)
+        (auction,) = inventory.open_auctions()
+        i = FakeInteraction(user=BOB)
+        await cog.bid(i, auction.id, 1)  # too low: a bid that doesn't count gives nothing
+        assert not gifts(i)
+        await cog.bid(i, auction.id, auction.next_bid)
+        assert [gift.content for gift in gifts(i)] == ([expected] if expected else [])
+        inventory.finish_auction(auction.id)
+    assert inventory.find(2, "Auction Cat").count == 1
+
+
 async def test_first_shop_cat(inventory):
-    inventory.sell(1, {}, 5000)
+    cube = CUSTOM_CAT_BY_NAME["Spinning Cat Cube"]
+    inventory.sell(1, {}, cube["price"])
     panel = ShopPanel(inventory, FakeInteraction())
-    panel.selected = CUSTOM_CAT_BY_NAME["Spinning Cat Cube"]  # 100 uses and 5,000 points is exactly enough
+    panel.selected = cube
     i = FakeInteraction()
     await panel.buy.callback(i)
-    assert len(gifts(i)) == 1 and inventory.has(1, "Marketplace Cat") and inventory.has(1, "Spinning Cat Cube")
+    assert [gift.how for gift in gifts(i)] == ["channel"] and inventory.has(1, "Marketplace Cat") and inventory.has(1, "Spinning Cat Cube")
 
 
 async def test_first_trade_gives_both_players_one(inventory):

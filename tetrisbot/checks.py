@@ -1,7 +1,7 @@
 """Who can use what, and who may be pinged."""
 import discord
 
-from tetrisbot.config import BOT_CHANNELS, GIVE_CAT_ROLE_IDS, NO_PING_ROLE_IDS, TGOD_DISCORD_USER_ID
+from tetrisbot.config import BOT_CHANNELS, GIVE_CAT_ROLE_IDS, GIVE_CAT_ROLES, NO_PING_ROLE_IDS, TGOD_DISCORD_USER_ID
 
 WRONG_CHANNEL = "Please use this command in the #cat-fact text channel."
 
@@ -29,3 +29,9 @@ def can_give_cats(interaction: discord.Interaction) -> bool:
     if not isinstance(member, discord.Member):
         return False
     return member.guild_permissions.administrator or any(role.id in GIVE_CAT_ROLE_IDS for role in member.roles)
+
+
+def mods_only(action: str) -> str:
+    """What to tell someone without one of the GIVE_CAT_ROLES, e.g. mods_only("give away cats")."""
+    *others, last = GIVE_CAT_ROLES
+    return f"🚫 Only the {', '.join(others)} and {last} roles can {action}."

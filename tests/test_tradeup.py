@@ -99,7 +99,7 @@ async def test_panel_trades_once_even_on_a_double_click(inventory):
     await panel.confirm.callback(second)
     assert inventory.find(1, "Shrimp").count == 11
     assert inventory.find(1, "Slungus").count == 1
-    assert first.last.how == "followup" and not first.last.ephemeral
+    assert first.last.how == "channel"
     assert first.last.embed.footer.text.startswith("You added a new cat")
     assert second.last.how == "edit"
 
